@@ -11,8 +11,10 @@
 </p>
 
 <p align="center">
-  <a href="#快速上手">快速上手</a>　·　<a href="使用说明.txt">使用手册</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/tag/v2.2.0-beta.2">更新说明</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.sha256">SHA-256</a>　·　<a href="https://github.com/1TRhez/GuangXuan/issues">反馈问题</a>
+  <a href="https://www.bilibili.com/video/BV1Ps2tzXEC2/"><strong>▶ B 站演示</strong></a>　·　<a href="#快速上手">快速上手</a>　·　<a href="使用说明.txt">使用手册</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/tag/v2.2.0-beta.2">更新说明</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.sha256">SHA-256</a>　·　<a href="https://github.com/1TRhez/GuangXuan/issues">反馈问题</a>
 </p>
+
+[![光选怎么知道你喜欢哪张？点击前往 B 站观看 58 秒产品演示](docs/images/bilibili.webp)](https://www.bilibili.com/video/BV1Ps2tzXEC2/)
 
 ![光选工作台：左侧按相册和推荐类型筛选，中央查看连拍、评分与推荐依据，右上角确认备份精选](docs/images/workspace.webp)
 

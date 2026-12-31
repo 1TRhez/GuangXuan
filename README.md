@@ -1,28 +1,116 @@
-# 光选 · GuangXuan
+![光选 GuangXuan · 越选，越懂你。Windows 本地 AI 选片工作台](docs/images/guangxuan.webp)
 
-Windows x64 本地选片工作台。面向需要从大量旅行照、连拍和 RAW 中挑出成片的摄影爱好者。先比较，再决定；**打 X 不删原片，按 P 不自动复制**。
+<p align="center">
+  <strong>光选帮你从旅行照、连拍和 RAW 中挑出值得细看的那几张。</strong><br>
+  照片在电脑上分析，推荐随你的选择调整。排除不删原片，精选不自动复制。
+</p>
 
-**[下载 Windows x64 完整版](https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip)** · [更新说明与校验值](https://github.com/1TRhez/GuangXuan/releases/tag/v2.2.0-beta.2) · [反馈问题](https://github.com/1TRhez/GuangXuan/issues)
+<p align="center">
+  <a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip"><img src="docs/images/download.webp" width="268" alt="下载 Windows x64 完整版"></a><br>
+  <sub>2.2 Beta 2　·　Windows 10 / 11　·　约 193 MiB　·　内含模型，无需安装 Python</sub>
+</p>
 
-## 使用 2.2 Beta 2
+<p align="center">
+  <a href="#快速上手">快速上手</a>　·　<a href="使用说明.txt">使用手册</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/tag/v2.2.0-beta.2">更新说明</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.sha256">SHA-256</a>　·　<a href="https://github.com/1TRhez/GuangXuan/issues">反馈问题</a>
+</p>
 
-下载 `GuangXuan-2.2-beta2-win64.zip` 和同名 `.sha256` 校验文件，不要下载 GitHub 自动生成的 Source code。完整解压到较短的本地路径，双击 `光选.exe`，选择照片目录。建议先用一个小相册的副本试用。无需安装 Python，无需在线推理。
+![光选工作台：左侧按相册和推荐类型筛选，中央查看连拍、评分与推荐依据，右上角确认备份精选](docs/images/workspace.webp)
 
-- **文件夹相册**：清点后即按硬盘目录层级列出相册，可展开、折叠、多选、按路径搜索。默认包含子文件夹，也可仅查看直属照片。扫描时分别显示已入库和已发现的张数。
+## 快速上手
 
-- Windows 10/11 x64；独立窗口使用系统 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，不可用时尝试默认浏览器。部分机器需安装 [VC++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。内测版未签名。
-- `←` `→` 浏览，`空格` 放大，`C` 双图比较，`P` 精选，`X` 排除，`U` 撤回标记。详见 [使用说明](使用说明.txt)。
-- **技术精选、审美精选、遗珠推荐**：画质、个人偏好和差异性分开看。逐张标记参与学习，批量精选不参与。相同题材的反馈权重更高，不同题材间仍有少量共享。
-- **重复比选**：主文件 SHA-256 相同、视觉近似、连拍分组。近似查找并非穷举，关联文件可能有差异。只列候选，不自动去重。
-- **格式**：佳能 CR2/CR3、索尼 ARW、HEIC/HEIF/HIF、DNG、NEF/NRW、RAF、RW2、ORF、JPEG、PNG、TIFF、WebP。具体支持取决于机型和压缩方式。不是 RAW 精修或 Live Photo 视频工具。
-- **图库管理**：最近图库、显示名称、同卷盘符恢复、快照、清理失效缩略图、迁移 P/X 与学习来源。换电脑需要另行复制照片和关联文件，先扫描新库，再导入 `.gxmarks`。仅补录相对路径和主文件内容匹配的未标记照片。
-- **数据安全**：复制精选须确认；按原目录组织，校验内容，不覆盖冲突。快照不含原图。升级前请退出并备份 `%LOCALAPPDATA%\GuangXuan\Portable`。路径、日志、标记、图像特征、快照都属于私人数据，请勿提交到仓库或附在公开 Issue 中。
+1. **解压启动。** 下载 [Windows 完整版 ZIP](https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip)，不要选 `Source code`。测试版未签名，请先核对校验值。完整解压到 `D:\Apps` 等短路径，双击 `光选.exe`。
+2. **选一个相册。** 第一次建议用几十张照片的副本。选择「原片图库」，点击「打开图库并扫描」。备份目录和风格参考都可以先留空。
+3. **挑几张喜欢的。** 打开「技术精选」看清晰度，遇到相似的两张就按 <kbd>C</kbd> 并排比较。逐张标记后，点击「新推荐已就绪」，到「审美精选」看排序变化。
 
-### 判断边界
+| 浏览 | 放大 / 返回 | 双图对比 | 精选 | 排除 | 清除标记 | 帮助 |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| <kbd>←</kbd> <kbd>→</kbd> | <kbd>空格</kbd> | <kbd>C</kbd> | <kbd>P</kbd> | <kbd>X</kbd> | <kbd>U</kbd> | <kbd>?</kbd> |
 
-光选读取预览，不承诺所有 RAW 都有全分辨率预览或完整 EXIF。题材根据画面线索和快门估计。主要人脸的闭眼、微笑由关键点模型给出线索；遮挡或侧脸是未能可靠定位时的复核提示。非人像使用纹理重心与清晰度指标，不是通用主体检测。照片不会因这些提示被自动标记。
+## 夕阳飞鸟，还是月下孤帆？
 
-## 从源码构建
+![左图是暖色夕阳下的飞鸟，右图是冷色月光下的帆船](docs/images/preferences.webp)
+
+我们用同一组 28 张演示插画做了两轮测试，每轮都从零开始。第一轮只给**另外 4 张图**打上精选或排除标记，第二轮把这 4 个选择全部反过来。飞鸟和孤帆始终没有标记，排名却对调了。
+
+| 实测审美分 | 夕阳飞鸟 | 月下孤帆 |
+| :--- | ---: | ---: |
+| 还没标记时 | 65 | 65 |
+| 更常保留暖调画面 | **73** | 70 |
+| 反过来，更常保留冷调画面 | 64 | **71** |
+
+两张图的技术分始终是 87 和 89。变化的是光选对个人喜好的估计。表中是这次演示的**审美分**，与工作台截图中默认显示的**综合分**不同。
+
+<details>
+<summary><strong>推荐怎么计算？</strong> 查看本地模型和三种选片方式</summary>
+
+| 入口 | 适合什么时候看 | 依据 |
+| --- | --- | --- |
+| 技术精选 | 先挑一轮清晰、曝光合适的照片 | 清晰度、曝光、对比度和画面风险提示 |
+| 审美精选 | 想找更符合自己喜好的照片 | 40% 画质 + 60% 偏好信号；没有反馈时使用初始估计 |
+| 遗珠推荐 | 交片前再翻一次，避免漏掉不同构图 | 兼顾画质、偏好和画面差异，也会补看连拍备选 |
+
+光选通过 ONNX Runtime 在本机运行 DINOv2，把预览图转成 384 维视觉特征，再参考你逐张给出的 <kbd>P</kbd> 和 <kbd>X</kbd> 调整推荐。同题材反馈权重更高，跨题材也有少量共享。批量标记不参与学习，没标记也不算不喜欢。
+
+想看实现？从 [特征提取](app/vision.py)、[标记反馈](app/feedback.py) 和 [推荐排序](app/ranking.py) 开始。
+
+</details>
+
+## 从整理到备份
+
+- **按原目录找照片。** 「文件夹相册」沿用硬盘目录层级，可以展开、多选、按路径搜索，或只看当前文件夹。扫描时分别显示已入库和已发现的张数，之后可增量更新。
+- **把相似照片放在一起。** 「重复比选」区分主文件内容相同、视觉近似和连拍。放大后可同步查看细节。近似结果可能有遗漏；即使主文件相同，关联的 RAW 或修图记录也可能不同。光选不会自动去重。
+- **确认后再复制。** 选择独立的备份目录，核对数量，点击「备份精选」。光选按原目录结构复制，按组处理配对的 RAW、JPEG 和关联文件，校验内容，遇到冲突不覆盖。完成后可再点「核验备份」。
+
+> [!IMPORTANT]
+> 「备份精选」会处理**所有相册中待备份的精选照片**，不限当前筛选。撤回标记不会删除已备份的副本。图库快照只保存数据库，不含原片。
+
+## 兼容性与常见问题
+
+<details>
+<summary><strong>支持哪些相机、RAW 和手机照片？</strong></summary>
+
+| 来源 | 格式 |
+| --- | --- |
+| 佳能 / 索尼 / 尼康 | CR2、CR3 / ARW / NEF、NRW |
+| 富士 / 松下 / 奥林巴斯 | RAF / RW2 / ORF |
+| 手机及其他设备 | HEIC、HEIF、HIF、DNG（含部分 ProRAW） |
+| 常用图片 | JPG、JPEG、PNG、TIFF、TIF、WebP |
+
+具体支持取决于机型与编码。RAW 优先读取内嵌预览，1:1 指预览图尺寸，不保证有全分辨率预览或完整 EXIF。光选用于挑片，不做 RAW 精修，也不处理 Live Photo 的视频部分。支持格式预览失败时，可到「待检查」查看。
+
+</details>
+
+<details>
+<summary><strong>闭眼、焦点和题材提示可靠吗？</strong></summary>
+
+光选根据画面线索和快门速度估计题材。关键点模型分析画面中的主要人脸，给出闭眼、微笑等提示。侧脸、眼镜、低照度或遮挡都会影响判断。非人像的焦点提示依据纹理重心与清晰度，不一定对应你想拍的主体。请放大复核，这些提示不会自动给照片打标记。
+
+</details>
+
+<details>
+<summary><strong>打不开窗口，或无法完成分析？</strong></summary>
+
+请先确认完整解压，没有单独移动 `光选.exe`。独立窗口依赖 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)，不可用时会尝试用默认浏览器打开本机临时地址。部分电脑需要安装 [VC++ x64 运行库](https://aka.ms/vs/17/release/vc_redist.x64.exe)。若显卡兼容性有问题，可在启动器勾选「只用 CPU」。
+
+</details>
+
+<details>
+<summary><strong>如何升级、换硬盘或迁移标记？</strong></summary>
+
+- **升级版本：** 退出光选，备份 `%LOCALAPPDATA%\GuangXuan\Portable` 整个目录。新版另解压到新文件夹。
+- **同一硬盘换了盘符：** 如果仍是同一卷、同一目录，在「图库管理」中重新关联盘符，然后重新选择并核验备份目录。这里也可以切换最近图库、修改显示名称、创建快照、清理失效缩略图。
+- **换电脑或硬盘：** 先导出标记与偏好，另行复制原片和关联文件，保持相对路径。新库扫描后导入 `.gxmarks`，仅补录相对路径和主文件 SHA-256 都匹配的未标记照片。参考目录和备份目录需重新指定。
+
+</details>
+
+遇到问题？请在 [Issues](https://github.com/1TRhez/GuangXuan/issues) 提供 Windows 版本、光选版本、相机型号和复现步骤。请勿公开原片、私人路径、日志、缩略图、标记、图像特征或快照。
+
+## 开发与许可
+
+<details>
+<summary><strong>从源码构建、运行测试与查看项目结构</strong></summary>
+
+### 从源码构建
 
 需要标准的 Windows x64 CPython 3.12（含 Tcl/Tk、pip 和运行库，发行构建使用 3.12.14），以及系统 .NET Framework 4.x 的 x64 C# 编译器。请使用干净的解释器，避免把非标准库文件带入分发。源码包不含第三方依赖、SDK 和模型权重。先把**同版本 Windows 压缩包**放在仓库的上一级，也可将下述路径替换成其解压后的 `app\models` 目录。
 
@@ -62,6 +150,10 @@ foreach ($t in 'test_ranking','test_feedback','test_integrity','backup_test','ba
 | `app/duplicates.py` / `app/vault.py` | 重复分析、备份与复核 |
 | `app/server.py` / `app/web/` | 回环地址上的临时本地服务和界面 |
 
-## 发布和许可
+</details>
 
-仅提交源码包解压后的内容，Windows ZIP 和校验文件作为对应 GitHub Release 的附件。请核对 [第三方声明](第三方声明.txt) 与各组件许可，尤其是模型再分发、动态库及其对应源码的提供要求。原项目代码尚未指定开源许可；公开可见不等于授予自由使用、修改或再分发的许可。第三方组件不因主项目许可发生改变。
+### 发布和许可
+
+Windows ZIP 和校验文件随 [GitHub Releases](https://github.com/1TRhez/GuangXuan/releases) 发布。仓库中的演示图使用合成素材，不随 Windows 程序分发。
+
+原项目代码尚未指定开源许可；公开可见不等于授予自由使用、修改或再分发的许可。第三方组件沿用各自许可，请核对 [第三方声明](第三方声明.txt)，尤其是模型再分发、动态库及其对应源码的提供要求。

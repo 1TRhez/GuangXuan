@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151617">
+  <title>光选 · 本地选片</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/duplicates.css">
+  <script src="/app.js" defer></script>
+  <script src="/duplicates.js" defer></script>
+</head>
+<body>
+  <div class="workspace">
+    <aside id="side" aria-label="图库筛选">
+      <div class="brand">
+        <svg width="33" height="33" viewBox="0 0 40 40" fill="none" aria-hidden="true"><rect x="3" y="3" width="34" height="34" rx="10" fill="currentColor"/><path d="M8 23 23 8h6L8 29zM13 31 31 13v6L19 31zM9 13l4-4h4l-8 8zm15 18 7-7v4l-3 3z" fill="#17181a"/></svg>
+        <strong>光选</strong><small>2.2 BETA</small>
+        <button data-action="menu" class="icon-button compact mobile" aria-label="收起筛选" data-icon="close"></button>
+      </div>
+      <div class="rail-tools">
+        <button id="library-open" data-action="libraries" title="切换图库、管理快照与迁移偏好" disabled><span data-icon="folder"></span>图库管理<span data-icon="right"></span></button>
+        <button data-action="folders-jump"><span data-icon="layers"></span>文件夹相册<span data-icon="right"></span></button>
+        <button id="duplicates-open" disabled><span data-icon="compare"></span>重复比选<span data-icon="right"></span></button>
+      </div>
+      <div class="side-scroll">
+        <div class="label heading" id="collection-name">照片库</div>
+        <nav id="filters" aria-label="按状态筛选"></nav>
+        <div class="rule"></div>
+        <label for="camera" class="label heading">拍摄设备</label>
+        <select id="camera" aria-label="按机身筛选"><option value="">全部机身</option></select>
+        <div class="album-head"><span class="label">相册 <span id="album-count"></span></span><button class="link" data-action="albums-clear" id="album-clear" hidden>清空选择</button></div>
+        <label class="search small"><span data-icon="search"></span><input type="search" placeholder="搜索文件夹或路径" id="album-search" aria-label="搜索相册"></label>
+        <div class="album-tools"><label><input id="recursive" type="checkbox" checked> 含子文件夹</label><button class="link" id="folders-toggle" data-action="folders-toggle">全部收起</button></div>
+        <div id="folder-status" class="muted" role="status"></div>
+        <div id="albums" aria-label="相册列表"></div>
+      </div>
+      <section id="learning" hidden aria-label="偏好学习">
+        <div class="line"><b>偏好学习</b><span id="learn-status" role="status"></span></div>
+        <div id="learn-stats" class="numeric"></div>
+        <div id="learn-hint">逐张 P / X 用于学习，U 撤回。</div>
+        <button id="adopt" class="link" data-action="adopt" hidden></button>
+      </section>
+      <div id="storage"><div class="line"><span data-icon="disk"></span><b>备份可用</b><span id="free" class="numeric">—</span></div><div id="selected-size"></div><button class="link" id="rescan" data-action="rescan" disabled>扫描更新</button></div>
+    </aside>
+    <button class="shade" data-action="menu" aria-label="收起筛选"></button>
+    <main>
+      <header class="toolbar">
+        <button data-action="menu" class="icon-button mobile" data-icon="menu" aria-label="筛选照片"></button>
+        <h1 id="title">全部照片</h1>
+        <div class="fill"></div>
+        <label class="search main-search"><span data-icon="search"></span><input type="search" placeholder="搜索文件名" aria-label="搜索文件名" id="search" autocomplete="off"><kbd>/</kbd></label>
+        <button class="icon-button" data-action="help" data-icon="help" title="快捷键和使用说明 (?)" aria-label="使用说明"></button>
+        <button class="icon-button" data-action="reload" id="reload" data-icon="refresh" title="刷新图库" aria-label="刷新图库"></button>
+        <button class="button" id="verify" data-action="verify" disabled title="核验备份目录中的文件" aria-label="核验备份"><span data-icon="verify"></span><span class="wide">核验备份</span></button>
+        <button class="button primary" id="backup" data-action="backup" disabled><span data-icon="copy"></span>备份精选<span id="backup-count">0</span></button>
+      </header>
+      <div class="notices">
+        <div id="system-error" role="alert" class="notice error" hidden></div>
+        <div id="scan" class="notice progress-note" role="status" hidden><span class="scan-dot"></span><span id="scan-stage"></span><progress id="progress"></progress><span id="scan-count" class="numeric"></span><button class="link" data-action="reload">刷新</button><button id="stop-scan" class="link" data-action="stop-scan">停止扫描</button></div>
+        <div id="intro" class="notice"><span data-icon="spark"></span><p><b id="lane-title">推荐不等于精选。</b> <span id="lane-hint">按 P 精选、X 排除、U 撤回。排除不会删除原片。</span></p><button class="icon-button compact" data-action="dismiss" data-icon="close" aria-label="关闭提示"></button></div>
+        <button class="link" id="ready" data-action="reload" hidden><span data-icon="refresh"></span>新推荐已就绪，点击刷新</button>
+      </div>
+      <section class="tools" aria-label="视图设置">
+        <div id="result-count" class="numeric" aria-live="polite">正在读取图库…</div>
+        <label class="sort topic"><span data-icon="aperture"></span><select id="topic" aria-label="题材与画面提示"><option value="">全部题材</option></select></label>
+        <button id="reset" class="link" data-action="reset" hidden>重置筛选</button>
+        <div class="fill"></div>
+        <button class="button toggle" id="batch" data-action="batch" title="将筛选范围内未标记的推荐批量设为精选" hidden><span data-icon="check"></span>批量精选</button>
+        <button class="button toggle" id="grouping" data-action="group" aria-pressed="true" title="每组先显示一张，点击组数展开"><span data-icon="layers"></span><span id="group-label">折叠连拍</span></button>
+        <label class="sort"><span data-icon="sort"></span><select id="order" aria-label="排序方式"><option value="score">评分优先</option><option value="new">最新拍摄</option><option value="old">最早拍摄</option><option value="name">文件名</option></select></label>
+        <div class="segmented" id="density" aria-label="缩略图大小"><button class="icon-button compact" data-action="density" data-size="small" data-icon="grid" title="小图" aria-label="小图"></button><button class="icon-button compact" data-action="density" data-size="medium" data-icon="tiles" title="中图" aria-label="中图" aria-pressed="true"></button><button class="icon-button compact" data-action="density" data-size="large" data-icon="large" title="大图" aria-label="大图"></button></div>
+      </section>
+      <div id="scope" hidden></div>
+      <div id="scroll" tabindex="0" aria-label="连续浏览照片">
+        <div id="grid" class="grid" data-size="medium" role="list" aria-label="照片联系表"></div>
+        <div id="empty" class="empty"><div data-icon="aperture"></div><h2>正在读取本地照片库</h2><p>原片保存在本机。</p></div>
+      </div>
+      <div id="tray" class="tray" hidden></div>
+      <footer>
+        <span class="local"><i></i>本地图库</span>
+        <div class="key-guide"><kbd>←</kbd><kbd>→</kbd> 切换 <kbd>空格</kbd> 查看 <kbd>P</kbd> 精选 <kbd>X</kbd> 排除 <kbd>U</kbd> 撤回</div>
+        <div class="fill"></div>
+        <span class="numeric" id="position" title="当前浏览位置（折叠时按显示数量计算）"></span>
+      </footer>
+    </main>
+  </div>
+  <dialog id="lightbox" aria-label="查看照片">
+    <div class="viewer">
+      <div class="viewer-head"><button class="button subtle" data-action="close-view" title="返回图库 (Esc)"><span data-icon="left"></span><span class="wide">返回图库</span></button><span class="separator"></span><b id="view-name"></b><span class="numeric" id="view-position"></span><div class="fill"></div><button class="button" data-action="compare" id="compare"></button><button class="icon-button" data-action="details" data-icon="info" id="details-button" title="显示或隐藏详情" aria-label="切换照片信息"></button><button data-action="close-view" class="icon-button" data-icon="close" aria-label="关闭大图"></button></div>
+      <div class="view-body">
+        <div class="light-main">
+          <div class="canvas"><div id="panes"></div><button class="arrow left" data-action="view-prev" data-icon="left" title="上一张 (←)" aria-label="上一张"></button><button class="arrow right" data-action="view-next" data-icon="right" title="下一张 (→)" aria-label="下一张"></button></div>
+          <div class="viewer-tools"><div class="zoom-controls"><button class="icon-button compact" data-action="zoom-out" data-icon="minus" aria-label="缩小"></button><button class="link numeric" data-action="fit" id="zoom-size" title="恢复适应窗口">适应</button><button class="icon-button compact" data-action="zoom-in" data-icon="plus" aria-label="放大"></button><button class="icon-button compact" data-action="one" title="预览图原始尺寸" aria-label="预览图原始尺寸">1:1</button><button class="icon-button compact" id="link-zoom" data-action="sync" data-icon="link" title="同步缩放和拖动" aria-label="同步缩放和拖动" aria-pressed="true" hidden></button></div><div class="fill"></div><div id="view-marks" class="view-marks"></div></div>
+          <div id="strip" aria-label="相邻照片"></div>
+        </div>
+        <aside id="inspector" aria-label="当前照片详情"></aside>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="popup" class="popup" aria-labelledby="pop-title"><div class="pop-head"><h2 id="pop-title"></h2><button data-action="close-pop" class="icon-button compact" data-icon="close" aria-label="关闭"></button></div><div id="pop-content"></div><div id="pop-actions"></div></dialog>
+  <div id="toast" role="status" hidden></div>
+  <noscript>请启用 JavaScript 后再使用本地选片。</noscript>
+</body>
+</html>

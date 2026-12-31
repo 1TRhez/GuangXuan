@@ -1,0 +1,28 @@
+光选 2.2 Beta 2 · 离线组件
+
+两个 ONNX 模型来自原光选工程，未修改权重。文件校验均为 SHA-256。
+• DINOv2-small，Meta Platforms, Inc. and affiliates，Apache License 2.0。
+  https://github.com/facebookresearch/dinov2  |  licenses/dinov2.txt
+  dino.onnx   83141175ec78b4ff9a2bb58a4c7c264ba0054d1c2e122e5a8114b79a8d4179ea
+• YuNet，Shiqi Yu，MIT。
+  https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet  |  licenses/yunet.txt
+  yunet.onnx  8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+
+• Google MediaPipe Face Landmarker，使用上游原始模型包，模型卡及使用条件见：
+  https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+  https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task
+  face_landmarker.task  64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+
+运行库与相应声明：
+Microsoft.Web.WebView2 SDK 1.0.3405.78：licenses/webview2。使用系统 WebView2 Runtime，不分发浏览器本体。
+pi-heif 1.4.0（只读，动态链接 libheif、libde265，二进制轮子为 LGPLv3）：app/deps/pi_heif-1.4.0.dist-info/licenses，未打包 x265 编码器。
+  https://pypi.org/project/pi-heif/1.4.0/  https://github.com/strukturag/libheif/tree/v1.23.0  https://github.com/strukturag/libde265/tree/v1.1.1
+  允许依照相应许可替换动态库、调试修改。https://www.gnu.org/licenses/lgpl-3.0.html
+MediaPipe 0.10.32、Matplotlib、ContourPy、Cycler、FontTools、kiwisolver、python-dateutil、pyparsing、absl-py、six、sounddevice、CFFI、pycparser 及其依赖：app/deps 对应 dist-info 和组件目录。光选不调用麦克风。
+CPython 3.12.14 与 Tcl/Tk：runtime/LICENSE.txt、runtime/tcl 下的 license.terms 等。
+NumPy 2.3.5、Pillow 12.3.0：runtime/Lib/site-packages 中对应的 dist-info 许可目录。
+ONNX Runtime DirectML 1.24.4：app/deps/onnxruntime/LICENSE、ThirdPartyNotices.txt、Privacy.md。
+OpenCV headless 5.1.0.95：app/deps/cv2/LICENSE.txt、LICENSE-3RD-PARTY.txt。
+rawpy 0.28.0 和动态链接的 LibRaw：app/deps/rawpy-0.28.0.dist-info/licenses。源项目 https://github.com/letmaik/rawpy 和 https://github.com/LibRaw/LibRaw 。
+FlatBuffers 26.12.11、packaging 26.4、protobuf 7.37.1 的声明位于 app/deps 下相应的 dist-info 目录。
+各第三方组件归其原作者所有，遵循各自的许可。上述链接仅供查阅，使用光选不需要联网下载模型。

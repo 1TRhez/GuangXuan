@@ -1,0 +1,21 @@
+# CPython 3.12 x64, Windows. Install with --no-deps as in prepare.py.
+absl-py==2.5.1
+cffi==2.1.1
+contourpy==1.4.0
+cycler==0.12.1
+flatbuffers==26.12.11
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+mediapipe==0.10.32
+onnxruntime-directml==1.24.4
+opencv-python-headless==5.1.0.95
+packaging==26.4
+pi-heif==1.4.0
+protobuf==7.37.1
+pycparser==3.12
+pyparsing==3.3.4
+python-dateutil==4.0.0
+rawpy==0.28.0
+six==1.17.0
+sounddevice==0.5.6

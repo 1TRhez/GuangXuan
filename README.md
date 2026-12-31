@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip"><img src="docs/images/download.webp" width="268" alt="下载 Windows x64 完整版"></a><br>
-  <sub>2.2 Beta 2　·　Windows 10 / 11　·　约 193 MiB　·　内含模型，无需安装 Python</sub>
+  <sub>2.2 Beta 2　·　Windows 10 / 11　·　约 193 MiB　·　内含模型，无需安装 Python　·　<a href="LICENSE">GPL v3</a></sub>
 </p>
 
 <p align="center">
@@ -156,4 +156,8 @@ foreach ($t in 'test_ranking','test_feedback','test_integrity','backup_test','ba
 
 Windows ZIP 和校验文件随 [GitHub Releases](https://github.com/1TRhez/GuangXuan/releases) 发布。仓库中的演示图使用合成素材，不随 Windows 程序分发。
 
-原项目代码尚未指定开源许可；公开可见不等于授予自由使用、修改或再分发的许可。第三方组件沿用各自许可，请核对 [第三方声明](第三方声明.txt)，尤其是模型再分发、动态库及其对应源码的提供要求。
+光选的原创代码采用 [GNU 通用公共许可证第 3 版](LICENSE)（`GPL-3.0-only`，仅第 3 版）。你可以使用、研究、修改和再分发，也可以用于商业摄影或收费分发。程序按现状提供，在适用法律允许的范围内不提供担保。
+
+仅在内部使用或修改，无需公开源码。对外分发受 GPL 约束的修改版时，须保留相关声明、标明修改及日期，并以 GPL v3 授权整个受约束的作品。分发二进制版本时，还须按许可证第 6 条向接收者提供完整对应源码或符合规定的获取方式。
+
+第三方依赖、模型权重和运行库沿用各自许可，详见 [第三方声明](第三方声明.txt)。再分发时请另行核对模型、动态库及其对应源码的提供要求。

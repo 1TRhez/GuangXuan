@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parent
 out=root.parent/'光选发布'
 out.mkdir(exist_ok=True)
 archive=out/'GuangXuan-2.2-beta2-source.zip'
-paths=[root/name for name in ('.gitignore','README.md','build.py','source_zip.py','prepare.py',
+paths=[root/name for name in ('.gitignore','README.md','LICENSE','build.py','source_zip.py','prepare.py',
        'requirements.txt','launcher.cs','window.cs','使用说明.txt','第三方声明.txt','licenses/dinov2.txt','licenses/yunet.txt')]
 paths.extend(sorted((root/'app').glob('*.py')))
 paths.extend(sorted((root/'tests').glob('*.py')))

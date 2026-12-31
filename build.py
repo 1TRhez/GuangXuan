@@ -54,7 +54,7 @@ def stage(d):
 def update(d):
     for name in ('desktop.py','library.py','feedback.py','indexer.py','photoio.py','ranking.py','server.py','vault.py','vision.py','collections_gx.py','duplicates.py','insights.py','web/app.js','web/style.css','web/index.html','web/duplicates.js','web/duplicates.css'):
         copy(P/'app'/name,d/'app'/name)
-    for name in ('使用说明.txt','第三方声明.txt'): copy(P/name,d/name)
+    for name in ('LICENSE','使用说明.txt','第三方声明.txt'): copy(P/name,d/name)
 def package(d):
     z=OUT/(NAME+'.zip')
     paths=sorted(p for p in d.rglob('*') if p.is_file())

@@ -1,7 +1,7 @@
 from pathlib import Path
 import zipfile,tempfile,subprocess,sys,os,hashlib
 p=Path(__file__).resolve().parents[1]
-z=p.parent/'光选发布'/'GuangXuan-2.2-beta2-win64.zip'
+z=p.parent/'光选发布'/'GuangXuan-2.3.0-win64.zip'
 assert hashlib.file_digest(z.open('rb'),'sha256').hexdigest()==z.with_suffix('.sha256').read_text().split()[0]
 with tempfile.TemporaryDirectory(prefix='光选 解压验证 ') as tmp,zipfile.ZipFile(z) as f:
     root=Path(tmp)/z.stem

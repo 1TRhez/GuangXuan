@@ -256,7 +256,7 @@ def _cr3_tags(fp):
     return tags
 
 
-def _heif(fp, limit):
+def _heif(fp, limit, *, native=False):
     # Decode the primary still only. libheif applies irot/imir itself and
     # pillow-heif normalizes EXIF orientation. Never rotate these pixels twice.
     try:
@@ -264,6 +264,8 @@ def _heif(fp, limit):
         if os.fstat(fp.fileno()).st_size > 256 * 1024**2:
             raise ValueError('oversize HEIF')
         im = HeifImageFile(fp)
+        if native:
+            _native_size(im.size)
         if im.width * im.height > 100_000_000:
             raise ValueError('oversize image')
         im.load()
@@ -306,7 +308,7 @@ def _finish(im, limit, tags, size, label, orientation=0):
     return im, info
 
 
-def _embedded(raw, limit):
+def _embedded(raw, limit, *, native=False):
     options = []
     for (pos, length), orientation in raw.previews.items():
         stream = _Section(raw.fp, pos, length)
@@ -321,6 +323,8 @@ def _embedded(raw, limit):
         return None
     # D610 includes a medium preview, D80 generally has only a thumbnail and full JPEG.
     def priority(pair):
+        if native:
+            return -pair[0].width*pair[0].height
         side = max(pair[0].size)
         return (0, side) if limit and side >= limit else (1, -side)
     largest = max((im.size for im, _ in options), key=lambda s: s[0] * s[1])
@@ -328,6 +332,8 @@ def _embedded(raw, limit):
     if max(largest) >= max(size) * 0.96:
         size = largest  # exclude NEF sensor margins from dimensions
     for im, orientation in sorted(options, key=priority):
+        if native:
+            _native_size(im.size)
         try:
             tags = _jpeg_tags(im) | raw.tags
             return _finish(im, limit, tags, size, '内嵌 JPEG', orientation)
@@ -417,3 +423,83 @@ def load_photo(path: Path, max_side: int = 1024) -> tuple[Image.Image, dict]:
         return _libraw(path, max_side, tags, rawpy)
     except (rawpy.LibRawError, RuntimeError, *_INVALID) as exc:
         raise ValueError(f'{ext[1:].upper()} 预览失败：文件损坏、相机型号或压缩方式暂不支持') from exc
+
+
+# A review is serialised by native_review. Refuse large allocations before
+# reading pixels; RAW unpacking/demosaicing needs several raster-sized buffers.
+def _native_size(size, *, sensor=False):
+    w,h=map(int,size)
+    if min(w,h)<1 or max(w,h)>32768 or w*h>(66_000_000 if sensor else 80_000_000):
+        raise ValueError('图像尺寸超出原尺寸复核上限')
+
+
+def _raw_native(path, ext):
+    tags={}
+    with path.open('rb') as fp:
+        try:
+            if ext=='.cr3':
+                tags=_cr3_tags(fp)
+            elif ext!='.raf':
+                tags=_Tiff(fp).tags
+        except _INVALID:
+            pass
+    raw_errors=()
+    try:
+        import rawpy
+        raw_errors=(rawpy.LibRawError,)
+        with rawpy.imread(str(path)) as raw:
+            s=raw.sizes
+            _native_size((s.raw_width,s.raw_height),sensor=True)
+            _native_size((s.width,s.height),sensor=True)
+            if not tags.get(274):
+                tags[274]={1:2,2:4,3:3,4:5,5:8,6:6,7:7}.get(s.flip,1)
+            # Never let LibRaw rotate *and* apply EXIF later. No half_size,
+            # thumbnail, or reconstruction from the scanned preview here.
+            data=raw.postprocess(half_size=False,use_camera_wb=True,user_flip=0,output_bps=8)
+            if data.shape[:2]!=(s.height,s.width):
+                raise ValueError('RAW 开发尺寸与有效像素尺寸不符')
+        im=Image.fromarray(data)
+        del data
+        return _finish(im,0,tags,im.size,'RAW',0)[0], 'RAW 全尺寸开发', True
+    except MemoryError:
+        raise
+    except (ImportError,RuntimeError,*raw_errors,*_INVALID) as exc:
+        failure=str(exc) if isinstance(exc,ValueError) and str(exc).startswith(('图像尺寸','RAW 开发尺寸')) else 'RAW 全尺寸开发失败'
+    # Only fall back to a display JPEG actually identified in the file.
+    # Never call load_photo here: it can silently choose a thumbnail or
+    # perform a second, unbounded RAW conversion after a decoder failure.
+    if ext not in ('.cr3','.raf'):
+        with path.open('rb') as fp:
+            try:
+                result=_embedded(_Tiff(fp),0,native=True)
+            except _INVALID:
+                result=None
+            if result is not None:
+                return result[0], 'RAW 最大可读内嵌 JPEG（降级）', False
+    raise ValueError(failure+'，没有可安全读取的内嵌预览')
+
+
+def load_native(path: Path) -> tuple[Image.Image,str,bool]:
+    """Upright, unscaled RGB raster for measurement. Caller owns the image."""
+    path=Path(path)
+    ext=path.suffix.lower()
+    try:
+        if path.stat().st_size>256*1024**2:
+            raise ValueError('文件超过 256 MiB，跳过原尺寸复核')
+        if ext in RAW:
+            return _raw_native(path,ext)
+        with path.open('rb') as fp:
+            if ext in HEIF:
+                return _heif(fp,0,native=True)[0], 'HEIF 原尺寸', True
+            im=Image.open(fp)
+            _native_size(im.size)
+            tags=_jpeg_tags(im)
+            fmt=im.format or '图片'
+            # Pillow applies the TIFF orientation when loading the raster.
+            if fmt=='TIFF':
+                im.load()
+            return _finish(im,0,tags,im.size,fmt,1 if fmt=='TIFF' else 0)[0], fmt+' 原尺寸', True
+    except MemoryError as exc:
+        raise ValueError('可用内存不足，请稍后复核') from exc
+    except (Image.DecompressionBombError,RuntimeError,OSError,SyntaxError) as exc:
+        raise ValueError('原片解码失败，文件过大、损坏或暂不支持') from exc

@@ -61,14 +61,27 @@ def go(temp):
                 assert not s.scanner.busy()
                 p=call('/api/progress');assert p['stage']=='本地扫描完成',p
             finish();cat=call('/api/catalog');token=cat['token']
+            assert cat['strictness']=='normal'
+            call('/api/strictness',{'level':'strict'},token)
+            assert call('/api/catalog')['strictness']=='strict'
+            call('/api/strictness',{'level':'normal'},token)
+            assert all('target' in r['insights'] for r in cat['items'] if r['ok'])
             assert cat['refs']==1 and len(cat['items'])==9 and sum(r['ok'] for r in cat['items'])==8
             assert cat['destination']==str(dst)
             assert all(r['insights'].get('topic') for r in cat['items'] if r['ok'])
             call('/api/duplicates',{'action':'start'},status=403)
             key=next(r['id'] for r in cat['items'] if r['name']=='1.jpg')
             for mode in ('preview','thumb'):assert call('/'+mode+'/'+key).startswith(b'\xff\xd8')
+            pair=[r['id'] for r in cat['items'] if r['name'] in ('1.jpg','2.jpg')]
+            call('/api/native-review',{'ids':pair},status=403)
+            call('/crop/'+key,status=404)
+            report=call('/api/native-review',{'ids':pair},token)
+            assert len(report['results'])==2 and all(r['review']['native'] for r in report['results']),report
+            assert call('/crop/'+key).startswith(b'\xff\xd8')
             call('/api/scan',{},status=403)
             call('/api/scan',{},token);finish()
+            reviewed=[r for r in call('/api/catalog')['items'] if r['id'] in pair]
+            assert sorted(r['rank'] for r in reviewed)==[1,2] and all(r['moment']['closeCall'] and r['insights']['nativeReview']['width']==512 for r in reviewed)
             for m in (-1,0,1):call('/api/mark',{'ids':[key],'mark':m},token)
             assert not list(dst.iterdir())
             assert call('/api/backup',{'ids':[key]},token)['copied']==1

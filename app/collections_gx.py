@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox, simpledialog
 import library as L
 
-SCHEMA = 1
+SCHEMA = 2
 
 def key(cfg):
     return L.uid([str(Path(cfg['source'])).casefold(), cfg['source_id']])
@@ -146,6 +146,8 @@ def clean(cfg):
     db=database(cfg);before=db.stat().st_size
     with L.connect(db) as cx:
         n=cx.execute('DELETE FROM thumbs WHERE id NOT IN (SELECT id FROM photos WHERE active=1)').rowcount
+        if cx.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='review_crops'").fetchone():
+            n+=cx.execute('DELETE FROM review_crops WHERE id NOT IN (SELECT id FROM photos WHERE active=1)').rowcount
         cx.commit();cx.execute('VACUUM')
     return f'已清理 {n} 个失效缩略图，数据库缩小 {max(0,before-db.stat().st_size)/2**20:.1f} MiB。'
 

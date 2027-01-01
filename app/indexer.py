@@ -11,6 +11,8 @@ from collections import deque
 from pathlib import Path
 from library import ROOT, DATA, init, connect, state, list_files, check, source_id, uid, volume
 
+ANALYSIS_VERSION = 6
+
 
 def progress(stage, done=0, total=0, running=True):
     p = dict(stage=stage, done=done, total=total, running=running, at=int(time.time()))
@@ -33,8 +35,9 @@ def describe(task, engine, identity=None):
         if (st.st_size, st.st_mtime_ns)!=(size,mtime) or (identity and source_id(st)!=identity):
             raise ValueError('文件已变更，请重新扫描')
         image,meta = load_photo(src, 896)
+        meta['previewSize']=list(image.size)
         metrics, pixels, thumb = engine.analyse(image)
-        meta['analysis_version']=3
+        meta['analysis_version']=ANALYSIS_VERSION
         if hints:=metrics.get('insights'):
             speed=re.search(r'1/(\d+)s',meta.get('exif',''))
             if speed and int(speed[1])>=1000 and hints['topic'] in ('街拍','其他'):
@@ -116,7 +119,8 @@ def write_batch(rows, engine, identities):
             cx.execute('''INSERT INTO photos(id,path,pack,bytes,ref,meta,metrics,error,vec,source_id,mark,origin,mark_rev)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(id) DO UPDATE SET meta=excluded.meta, metrics=excluded.metrics,
-                error=excluded.error,vec=excluded.vec,source_id=excluded.source_id,active=1''',info+(vec,identity,*decision))
+                error=excluded.error,vec=excluded.vec,source_id=excluded.source_id,active=1,moment=NULL''',info+(vec,identity,*decision))
+            cx.execute('DELETE FROM review_crops WHERE id=?',(key,))
             if thumb:
                 cx.execute('INSERT OR REPLACE INTO thumbs VALUES(?,?)',(info[0],thumb))
             else:
@@ -156,7 +160,7 @@ def run(args):
     with connect() as cx:
         existing={r['id'] for r in cx.execute('SELECT id,source_id,error,meta FROM photos WHERE active=1')
                   if r['source_id'] in (None,identities.get(r['id'])) and not (args.retry and r['error'])
-                  and (r['error'] or json.loads(r['meta']).get('analysis_version')==3)}
+                  and (r['error'] or json.loads(r['meta']).get('analysis_version')==ANALYSIS_VERSION)}
     todo=[j for j in jobs if j[1] not in existing]
     done=len(jobs)-len(todo)
     total=len(jobs)

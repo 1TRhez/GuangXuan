@@ -11,6 +11,7 @@
     verify:'M12 2 4 5v6c0 5 3 8 8 11 5-3 8-6 8-11V5zM8.5 12l2.5 2.5 5-5',
     layers:'m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5',
     star:'m12 2 3.1 6.7 7.2.8-5.3 5 1.4 7.1-6.4-3.7-6.4 3.7L7 14.5l-5.3-5 7.2-.8z',
+    trash:'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7',
     check:'m4 12 5 5L20 6', close:'M6 6l12 12M6 18 18 6', reject:'M5 5l14 14M5 19 19 5',
     review:'M10.2 4.6a2 2 0 0 1 3.6 0l8 14A1.7 1.7 0 0 1 20.2 21H3.8a1.7 1.7 0 0 1-1.6-2.4zM12 10v4m0 3h.01',
     saved:'M5 3h13a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm2 9 3 3 6-6',
@@ -78,7 +79,10 @@
   const viewerOpen = () => box.open;
   const current = () => st.map.get(viewerOpen() ? vw.ids[vw.active] : st.focus);
   const getGroup = a => st.groups.get(groupId(a)) || [a];
-  let toastTimer, backupRequest, batchRequest, filterTimer;
+  const reviewFilters=['moment','issue','native'];
+  const majorIssues=['近全黑','近全白','近乎纯色','严重模糊'];
+  const burstBest=a=>a.ok && a.rank===1 && getGroup(a).length>1;
+  let toastTimer, backupRequest, batchRequest, filterTimer, recycleRequest;
   function toast(text, ms=3000) {
     clearTimeout(toastTimer);
     const el = $('toast');
@@ -96,7 +100,11 @@
     popup('如何使用光选', `<p>先在左侧多选相册或按机身筛选，再按评分或时间浏览。点击缩略图左下角的连拍数量，可展开这组的匹配照片。</p>
       <div class="help-keys">${[['← →','切换照片'],['空格','放大 / 返回'],['P','精选原片'],['X','排除照片'],['U','清除标记'],['C','对比照片'],['/','搜索文件名'],['Esc','退出当前视图']].map(([key,text]) => `<div><kbd>${key}</kbd>${text}</div>`).join('')}</div>
       <div class="rule"></div><p>点击两张照片右上角的对比按钮，或在大图中直接对比同组。点击 A / B 照片切换操作对象，滚轮缩放、拖动平移、双击切换 1:1。</p>
-      <p>综合分：清晰度 36%、曝光 22%、对比度 12%、偏好 30%。技术精选不含偏好，审美精选偏好占 60%，遗珠推荐补看可能漏掉的瞬间。入口会重叠，推荐不等于 P 标记。预览不能替代 RAW 检查。</p>
+      <p>「瞬间与风险」可叠加筛选连拍、合照候选、画面风险和原片复查状态。连拍首选是组内建议，不是 P 标记。合照候选只统计检测到的人脸，可能包括背景路人。疑似拖影也可能是有意追焦，不计入明显问题候选。</p>
+      <p>打开大图详情可复查单张或整组（最多 10 张，含筛选外组员）。RAW 解码可能较慢。原片分和预览分分别显示，只有全组具备可比数据时才用原片结果调整组内排名。风险和复查均不会自动排除照片。</p>
+      <p>综合分：清晰度 36%、曝光 22%、对比度 12%、偏好 30%。清晰度和曝光有主体时以局部为主，无主体时回退全图。技术精选不含偏好，审美精选偏好占 60%，遗珠推荐补看可能漏掉的瞬间。入口会重叠，推荐不等于 P 标记。</p>
+      <p>「主体复核」按检测类别、清晰度、眼睛对焦或曝光筛选。严格度仅影响筛选阈值，不重算评分，按图库保存。未知不算偏软或曝光异常。旧库请点击「扫描更新」。在大图详情中点「定位主体」查看检测框，点击下方缩放百分比恢复适应窗口。</p>
+      <p>暗部与过曝占比统计主体内灰度 ≤ 12 和 ≥ 250 的像素。主脸双眼均可判断时，眼睛对焦取较清晰一眼。依据预览细节估计，并非相机对焦点，不能替代 RAW 检查。</p>
       <p>逐张按 P / X 提供正负样本，U 撤回。批量、旧版标记不自动学习；再按同一键可转为逐张标记。修图参考与无有效特征的照片仅保存标记，不参与学习。${st.refs?`使用 ${num(st.refs)} 张参考图作为初始偏好。`:'未设置有效参考图时，初始偏好为中性。'}学习完成后点击刷新查看新排序。</p>
       <p>备份仅复制确认的精选，不覆盖已有文件。排除或撤回不删除原片或副本。「已备份」是历史记录，可用「核验备份」检查副本。</p>`);
   }
@@ -187,7 +195,7 @@
     if (total) { $('progress').max = total; $('progress').value = done; } else $('progress').removeAttribute('value');
   }
   function indexCatalog(items,folders={}) {
-    const tags = new Map(), hints = new Map();
+    const tags = new Map(), hints = new Map(), types = new Map();
     st.all = items;
     st.map = new Map(); st.groups = new Map(); st.albums = new Map(); st.cameras = new Map();
     function folder(path) {
@@ -214,6 +222,8 @@
       folder(a.album).direct++;
       st.cameras.set(a.camera,(st.cameras.get(a.camera) || 0)+1);
       const topic=a.insights?.topic;
+      const label=a.insights?.target?.label;
+      if (label) types.set(label,(types.get(label)||0)+1);
       if(topic) tags.set(topic,(tags.get(topic)||0)+1);
       for(const hint of a.insights?.flags||[]) hints.set(hint,(hints.get(hint)||0)+1);
     }
@@ -228,6 +238,17 @@
     const cam = $('camera').value;
     $('camera').innerHTML = '<option value="">全部机身</option>' + [...st.cameras].sort(([a],[b]) => collate(a,b)).map(([c,n]) => `<option value="${esc(c)}">${esc(c)} · ${num(n)}</option>`).join('');
     if (st.cameras.has(cam)) $('camera').value = cam;
+    const type=$('subject-type').value;
+    $('subject-type').replaceChildren(new Option('全部主体类别',''));
+    for (const [label,n] of [...types].sort((a,b)=>b[1]-a[1])) $('subject-type').append(new Option(`${label} · ${num(n)}`,label));
+    restoreType(type);
+    for (const option of $('eyes').options) {
+      if (!option.value) continue;
+      const tag=option.value;
+      option.value=tag;
+      option.textContent=`${tag} · ${num(hints.get(tag)||0)}`;
+      hints.delete(tag);
+    }
     const last=$('topic').value;
     $('topic').replaceChildren(new Option('全部题材',''));
     for (const [name,values,prefix] of [['推测题材',tags,'t:'],['画面提示',hints,'f:']]) {
@@ -258,10 +279,19 @@
       st.loaded = true; lastCatalog=Date.now();st.needsRefresh=false; $('system-error').hidden = true;
       st.folderRev=st.progress.folderRev || '';
       indexCatalog(data.items,data.folders);
+      $('strictness').value=Object.hasOwn(limits,data.strictness)?data.strictness:'normal';
+      if (anchor?.subjectType) restoreType(anchor.subjectType);
+      if (anchor?.subject && [...$('subject').options].some(o=>o.value===anchor.subject)) $('subject').value=anchor.subject;
+      for (const key of reviewFilters) {
+        const saved=anchor?.reviews?.[key];
+        if (saved && [...$(key).options].some(o=>o.value===saved)) $(key).value=saved;
+      }
       if (anchor?.camera && st.cameras.has(anchor.camera)) $('camera').value=anchor.camera;
+      if (anchor?.eyes) $('eyes').value=anchor.eyes;
       if (anchor?.topic && [...$('topic').options].some(o=>o.value===anchor.topic)) $('topic').value=anchor.topic;
       render(anchor);
       if (manual) toast(`图库已刷新 · ${num(st.all.length)} 张`);
+      return true;
     } catch (err) {
       $('system-error').hidden = false;
       $('system-error').textContent = `图库刷新失败：${err.message}。请确认本地服务已启动，再点击刷新。`;
@@ -304,15 +334,76 @@
       return (order==='old' ? 1 : -1) * (a.date.localeCompare(b.date) || collate(a.name,b.name));
     });
   }
+  const limits={loose:{focus:35,exposure:30},normal:{focus:50,exposure:15},strict:{focus:65,exposure:5}};
+  function restoreType(type) {
+    // Never widen the exclusion list after the last match of a category is removed.
+    if (!type) return;
+    const select=$('subject-type');
+    if (![...select.options].some(o=>o.value===type)) select.append(new Option(`${type} · 0`,type));
+    select.value=type;
+  }
+  function subjectMatch(t,key,{focus,exposure}) {
+    switch (key) {
+      case 'soft':return Number.isFinite(t?.sharp) && t.sharp<focus;
+      case 'sharp':return Number.isFinite(t?.sharp) && t.sharp>=focus;
+      case 'unknown':return !Number.isFinite(t?.sharp);
+      case 'eye-soft':return Number.isFinite(t?.eye) && t.eye<focus;
+      case 'eye-sharp':return Number.isFinite(t?.eye) && t.eye>=focus;
+      case 'eye-unknown':return !Number.isFinite(t?.eye);
+      case 'dark':return Number.isFinite(t?.dark) && t.dark>exposure;
+      case 'bright':return Number.isFinite(t?.bright) && t.bright>exposure;
+      case 'exposure-unknown':return !Number.isFinite(t?.dark) || !Number.isFinite(t?.bright);
+      case 'none':return t===null;
+      case 'legacy':return t===undefined;
+      default:return !key;
+    }
+  }
+  async function setStrictness() {
+    const level=$('strictness').value;
+    st.saving++;st.revision++;render();
+    try {await api('/api/strictness',{level});}
+    catch {toast('严格度未保存，仅本次筛选生效');}
+    finally {st.saving--;controls();}
+  }
+  function momentMatch(a,key) {
+    const m=a.moment;
+    switch (key) {
+      case 'best':return burstBest(a);
+      case 'burst':return getGroup(a).length>1;
+      case 'close':return m?.closeCall && getGroup(a).length>1;
+      case 'group':return m?.groupPhoto;
+      case 'open':return m?.groupPhoto && m.total>1 && m.open===m.total && !m.unknown && !m.closed;
+      case 'closed':return m?.groupPhoto && m.closed>0;
+      case 'unknown':return m?.groupPhoto && m.unknown>0;
+      default:return !key;
+    }
+  }
+  function issueMatch(issues,key) {
+    if (key==='any') return issues?.length>0;
+    if (key==='major') return issues?.some(x=>majorIssues.includes(x));
+    return issues?.includes(key);
+  }
+  function nativeMatch(a,key,limit) {
+    const review=a.insights?.nativeReview;
+    if (key==='pending') return a.ok && !review;
+    if (key==='fallback') return review?.native===false;
+    return review?.native===true && (key==='reviewed' || subjectMatch(review,key,limit));
+  }
   function buildRows() {
     const q = norm($('search').value), cam = $('camera').value;
-    const topic=$('topic').value,tag=topic.slice(2);
+    const topic=$('topic').value,tag=topic.slice(2),eyes=$('eyes').value;
+    const subject=$('subject').value,type=$('subject-type').value,limit=limits[$('strictness').value];
+    const moment=$('moment').value,issue=$('issue').value,native=$('native').value;
+    $('subject-hint').textContent=`低于 ${limit.focus} 分为偏软，暗部或过曝占比超过 ${limit.exposure}% 提示风险。仅影响筛选，不重算评分。`;
     const included=new Set(st.albumsOn);
     if ($('recursive').checked && included.size) {
       // Ancestors are inserted before children. Match whole segments, never name prefixes.
       for (const n of st.albums.values()) if(n.parent && included.has(n.parent.path)) included.add(n.path);
     }
-    st.scoped = st.all.filter(a => (!included.size || included.has(a.album)) && (!cam || cam === a.camera) && (!q || norm(a.name).includes(q)) && (!topic || (topic.startsWith('t:') ? a.insights?.topic===tag : a.insights?.flags?.includes(tag))));
+    st.scoped = st.all.filter(a => (!included.size || included.has(a.album)) && (!cam || cam === a.camera) && (!q || norm(a.name).includes(q)) &&
+      (!type || a.insights?.target?.label===type) && (!subject || subjectMatch(a.insights?.target,subject,limit)) &&
+      (!moment || momentMatch(a,moment)) && (!issue || issueMatch(a.insights?.issues,issue)) && (!native || nativeMatch(a,native,limit)) &&
+      (!eyes || a.insights?.flags?.includes(eyes)) && (!topic || (topic.startsWith('t:') ? a.insights?.topic===tag : a.insights?.flags?.includes(tag))));
     st.matches = st.filter === 'all' ? st.scoped.slice() : st.scoped.filter(flagMap.get(st.filter)[3]);
     st.recommend = st.matches.filter(batchEligible);
     const groupMap = new Map();
@@ -346,6 +437,9 @@
     $('rescan').disabled=pending || !!st.progress.running;
     $('verify').disabled=pending || st.free==null;
     $('backup').disabled=pending || !st.waiting.length;
+    $('strictness').disabled=pending;
+    $('recycle').hidden=st.filter!=='excluded';
+    $('recycle').disabled=pending || !!st.progress.running || !st.matches?.length;
   }
   function summary() {
     const chosen = st.all.filter(a => a.mark === 1);
@@ -370,11 +464,18 @@
     $('group-label').textContent = st.folded ? '已折叠连拍' : '折叠连拍';
     $('batch').hidden = !st.recommend.length;
     $('batch').title = `精选当前筛选内 ${num(st.recommend.length)} 张未标记的${flagMap.get(laneKey())[1]}（含折叠组）`;
-    $('reset').hidden = !(st.filter !== 'all' || st.albumsOn.size || $('camera').value || $('search').value || $('topic').value);
+    $('reset').hidden = !(st.filter !== 'all' || st.albumsOn.size || $('camera').value || $('search').value || $('topic').value || $('eyes').value || $('subject').value || $('subject-type').value || reviewFilters.some(k=>$(k).value));
     const chips = [...st.albumsOn].slice(0,3).map(n => `<button class="chip" data-action="album-remove" data-album="${esc(n)}" title="${esc(n)}"><span class="clamp">${esc(shortAlbum(n))}</span>${icon('close')}</button>`);
     if (st.albumsOn.size>3) chips.push(`<button class="chip" data-action="albums-clear">另 ${st.albumsOn.size-3} 个 · 清空${icon('close')}</button>`);
     if ($('camera').value) chips.push(`<button class="chip" data-action="camera-clear">${esc($('camera').value)}${icon('close')}</button>`);
     if ($('topic').value) chips.push(`<button class="chip" data-action="topic-clear">${esc($('topic').value.slice(2))}${icon('close')}</button>`);
+    if ($('eyes').value) chips.push(`<button class="chip" data-action="eyes-clear">${esc($('eyes').value)}${icon('close')}</button>`);
+    for (const key of reviewFilters) if ($(key).value) {
+      const threshold=key==='native' && ['soft','sharp','eye-soft'].includes($(key).value)?' · '+$('strictness').selectedOptions[0].textContent:'';
+      chips.push(`<button class="chip" data-action="review-clear" data-key="${key}">${esc($(key).selectedOptions[0].textContent+threshold)}${icon('close')}</button>`);
+    }
+    if ($('subject-type').value) chips.push(`<button class="chip" data-action="type-clear">主体：${esc($('subject-type').value)}${icon('close')}</button>`);
+    if ($('subject').value) chips.push(`<button class="chip" data-action="subject-clear">${esc($('subject').selectedOptions[0].textContent)} · ${esc($('strictness').selectedOptions[0].textContent)}${icon('close')}</button>`);
     $('scope').hidden = !chips.length; $('scope').innerHTML = chips.join('');
   }
   function badge(a, type='badge') {
@@ -395,15 +496,17 @@
     const reason = a.reason || (!a.ok ? '无法读取预览，请检查原片' : '点击照片查看技术分');
     const count = list.length, fullCount = getGroup(a).length;
     const showGroup = st.folded && count>1;
+    const risk=a.insights?.issues?.join(' · '),best=burstBest(a);
     const pinLabel = pin ? '取消对比' : st.pin ? '与已选照片对比' : '加入对比';
     return `<article role="listitem" aria-posinset="${i+1}" aria-setsize="${st.rows.length}" class="card${pin?' pinned':''}${focused?' focused':''}${expanded?' expanded':''}${a.mark === -1?' excluded':''}" data-id="${id}">
       <div class="photo"><button class="photo-open" data-action="view" data-id="${id}" title="${esc(a.path)}" aria-label="查看 ${esc(a.name)}">${a.ok?`<img loading="lazy" decoding="async" draggable="false" alt="${esc(a.name)}" src="${thumbUrl(a.id)}">`:`<span class="missing">${icon('large')}暂无缩略图</span>`}</button>
         ${badge(a)}
+        ${best?`<span class="best-label" title="连拍首选 · 同组第 1 / ${fullCount} 张">连拍首选</span>`:''}
         ${showGroup?`<button class="stack ${expanded?'active':''}" data-action="expand" data-id="${id}" title="组内匹配 ${count} / ${fullCount} 张" aria-expanded="${expanded}">${icon('layers')}${expanded?'收起 · ':''}${num(count)} 张</button>`:''}
         <button class="pin ${pin?'active':''}" data-action="pin" data-id="${id}" aria-label="${pinLabel}" title="${pinLabel}" aria-pressed="${pin}">${icon(pin?'check':'compare')}</button>
       </div>
       <div class="card-info"><div class="line"><span class="filename" title="${esc(a.path)}">${esc(a.name)}</span><span class="score ${lanes.has(st.filter)?st.filter:a.kind==='pick'?'pick':''}" title="${scoreTitle()}">${a.ok?Math.round(score(a)):'—'}<small>分</small></span></div>
-      <div class="clamp reason" title="${esc(reason)}">${esc(reason)}</div><div class="line"><span class="clamp meta" title="${esc([a.date,a.camera,a.exif].filter(Boolean).join(' · '))}">${esc(a.date.slice(0,10) || '时间未记录')}<span class="meta-camera"> · ${esc(a.camera)}</span></span>
+      <div class="clamp reason" title="${esc(reason)}">${esc(reason)}</div><div class="line">${risk?`<span class="clamp meta card-risk" title="${esc(risk)}">${icon('review')}${esc(risk)}</span>`:`<span class="clamp meta" title="${esc([a.date,a.camera,a.exif].filter(Boolean).join(' · '))}">${esc(a.date.slice(0,10) || '时间未记录')}<span class="meta-camera"> · ${esc(a.camera)}</span></span>`}
       <div class="card-tools">${markButton(a,1)}${markButton(a,-1)}</div></div></div></article>`;
   }
   function empty(title,text,action='',label='') {
@@ -434,7 +537,9 @@
     if (!st.loaded) return;
     try {
       sessionStorage.setItem(sessionKey,JSON.stringify({...snapshot(),filter:st.filter,albums:[...st.albumsOn],
-        order:$('order').value,query:$('search').value,camera:$('camera').value,topic:$('topic').value,folded:st.folded,
+        order:$('order').value,query:$('search').value,camera:$('camera').value,topic:$('topic').value,eyes:$('eyes').value,folded:st.folded,
+        subjectType:$('subject-type').value,subject:$('subject').value,
+        reviews:Object.fromEntries(reviewFilters.map(key=>[key,$(key).value])),
         expanded:[...st.expanded],size:grid.dataset.size,recursive:$('recursive').checked,closed:[...st.closedFolders]}));
     } catch { /* A browser can disable session storage; in-memory anchors still work. */ }
   }
@@ -542,7 +647,8 @@
   }
   function reset() {
     st.filter='all';st.albumsOn.clear();st.expanded.clear();
-    $('topic').value = $('camera').value = $('search').value = $('album-search').value = '';
+    for (const key of reviewFilters) $(key).value='';
+    $('subject-type').value = $('subject').value = $('eyes').value = $('topic').value = $('camera').value = $('search').value = $('album-search').value = '';
     st.anchors.clear();albums();render();
   }
   function focusCard(id,reveal=true) {
@@ -597,6 +703,7 @@
       st.expanded.add(groupId(a));render(snapshot());
     }
     if (a && st.index.has(a.id)) focusCard(a.id);
+    else {st.focus=null;paintWindow();}
     if (st.needsRefresh && !st.saving) load();
   }
   function selectPane(i) {
@@ -646,6 +753,13 @@
     s.x=cap(s.x,-dx/w,dx/w);s.y=cap(s.y,-dy/h,dy/h);
     s.img.style.width=`${w}px`;s.img.style.height=`${h}px`;
     s.img.style.transform=`translate(${w*s.x}px,${h*s.y}px)`;
+    if (s.frame) {
+      const [x,y,u,v]=s.rect;
+      Object.assign(s.frame.style,{
+        left:`${s.pane.clientWidth/2+w*(s.x+x-.5)}px`,top:`${s.pane.clientHeight/2+h*(s.y+y-.5)}px`,
+        width:`${w*(u-x)}px`,height:`${h*(v-y)}px`
+      });
+    }
     s.pane.style.cursor=s.z>1.001?'grab':'zoom-in';
     if (s===vw.state[vw.active]) $('zoom-size').textContent=s.z<=1.001?'适应':`${Math.round(100*fit*s.z)}%`;
   }
@@ -663,13 +777,16 @@
       s.x+=(anchor.clientX-rect.left-rect.width/2)*(1/z-1/s.z)/(s.img.naturalWidth*fit);
       s.y+=(anchor.clientY-rect.top-rect.height/2)*(1/z-1/s.z)/(s.img.naturalHeight*fit);
     }
-    if (z<=1.001) s.x=s.y=0;
+    if (z<=1.001) {
+      s.x=s.y=0;
+      for (const pane of vw.sync?vw.state:[s]) {pane.frame?.remove();pane.frame=null;}
+    }
     s.z=z;paint(s);
   }
   function initPane(i,linked=null) {
     const a=st.map.get(vw.ids[i]),pane=$('panes').children[i];
     const state={pane,z:linked?.z||1,x:linked?.x||0,y:linked?.y||0};vw.state[i]=state;
-    const label=vw.ids.length>1?`<div class="tag"><b>${i?'B':'A'}</b><span class="clamp">${esc(a.name)}</span><span>${a.ok?Math.round(score(a)):'—'} 分</span></div>`:'';
+    const label=vw.ids.length>1?`<div class="tag"><b>${i?'B':'A'}</b><span class="clamp">${esc(a.name)}</span><span class="pane-score">${a.ok?Math.round(score(a)):'—'} 分</span></div>`:'';
     pane.innerHTML=`<img alt="${esc(a.name)}" draggable="false">${label}<div class="loading">读取高清预览…</div>`;
     const status=pane.querySelector('.loading'),img=pane.querySelector('img');state.img=img;
     let fallback=false,drag=null;
@@ -712,6 +829,141 @@
     const state=a.mark===1?'P':a.mark===-1?'X':a.backed?'已备':flagMap.get(laneKey())[3](a)?'荐':'';
     return `<button class="thumb${active?' active':other?' second':''}" data-action="select-photo" data-id="${esc(a.id)}" title="${esc(a.name)} · ${scoreTitle()} ${Math.round(score(a))}">${a.ok?`<img src="${thumbUrl(a.id)}" alt="${esc(a.name)}" loading="lazy" draggable="false">`:icon('large')}${state?`<span class="corner">${state}</span>`:''}</button>`;
   }
+  const focusText=n=>Number.isFinite(n)?`${n} 分 · ${n<limits[$('strictness').value].focus?'偏软':'清晰'}`:'未知';
+  function momentReview(a,group) {
+    const m=a.moment,burst=group.length>1;
+    if (!burst && !m?.groupPhoto) return '';
+    const best=group.find(burstBest),other=best===a?group.find(x=>x!==a):best;
+    const people=m?.groupPhoto?`<p class="people-count">合照候选 · 检出 ${num(m.total)} 张脸<br><b>睁眼 ${num(m.open)}</b>　<span class="${m.closed?'risk':''}">疑似闭眼 ${num(m.closed)}</span>　待确认 ${num(m.unknown)}</p>`:'';
+    return `<section class="moment-review"><div class="line">
+      <h3>${burst?burstBest(a)?'连拍首选':`连拍第 ${num(a.rank)} 名`:'多人复核'}</h3>
+      ${burst?`<span class="muted">共 ${num(group.length)} 张</span>${Number.isFinite(m?.score)?`<b class="moment-score" title="组内瞬间评分">瞬间 ${num(m.score)}</b>`:''}`:''}</div>
+      ${people}
+      ${m?.reasons?.length?`<p>${esc(m.reasons.join(' · '))}</p>`:!m?'<p>暂无瞬间分析，请扫描更新。</p>':''}
+      ${burst?`<p class="smallprint">${m?.usesNative?'已采用原片复查结果':'按预览评估'}${m?.closeCall?' · 差距较小，建议对比':''}。下方含筛选外的同组照片。</p>
+        <div class="group-grid">${group.map((x,i)=>`<div class="moment-thumb">${thumb(x)}<span>${i===0 && best===x?'首选':'#'+num(x.rank)}</span></div>`).join('')}</div>
+        ${other?`<button class="button" data-action="compare-best">${icon('compare')}${best===a?'与第二名对比':'与首选对比'}</button>`:''}
+        <button class="button" data-action="group-view">浏览本组全部照片</button>`:''}
+      </section>`;
+  }
+  function issueReview({issues,issueNotes}={}) {
+    if (!issues?.length) return '';
+    return `<section class="issue-review"><h3>${icon('review')}${esc(issues.join(' · '))}</h3>
+      ${issueNotes?.length?`<p>${esc(issueNotes.join('；'))}</p>`:''}
+      <p class="smallprint">仅提示风险，请核对原片，不会自动排除。</p></section>`;
+  }
+  function nativeReview(r,count) {
+    const field=(key,value)=>`<dt>${key}</dt><dd>${esc(value)}</dd>`;
+    const prefix=r?.native?'原片':'预览';
+    const measured=r?`<dl class="specs">
+      ${field('来源',r.source)}${field('尺寸',`${num(r.width)} × ${num(r.height)}`)}${field('区域',r.label)}
+      ${field(prefix+'清晰度',focusText(r.sharp))}
+      ${Number.isFinite(r.eye) || r.eyeScores?.some(Number.isFinite)?`${field(prefix+'眼睛对焦',focusText(r.eye))}${field('画面左眼',focusText(r.eyeScores?.[0]))}${field('画面右眼',focusText(r.eyeScores?.[1]))}`:''}
+      </dl>${r.note?`<p>${esc(r.note)}</p>`:''}
+      ${r.crop?`<button class="button" data-action="crop">${icon('large')}${r.native?'局部原尺寸 · JPEG 取样':'局部预览取样'}</button>`:''}
+      ${validBox(r.box)?`<button class="button" data-action="native-zoom">${icon('plus')}在预览图定位复查区域</button>`:''}`:'';
+    return `<section class="native-review"><div class="line"><h3>原片复查</h3><span class="muted">${r?r.native?'已复查':'仅预览':'未复查'}</span></div>
+      ${measured}
+      <div class="native-actions"><button class="button" data-action="review-one">${r?'重新复查':'复查本张'}</button>
+      ${count>1?`<button class="button" data-action="review-group" ${count>10?'disabled':''}>整组复查 · ${num(count)}</button>`:''}</div>
+      <p class="smallprint">RAW 解码可能较慢。${count>1?'整组含筛选外照片，最多 10 张。只有全组数据可比时才用原片分调整组内排名。':'原片分与预览分分开显示。'}</p></section>`;
+  }
+  function openCrop() {
+    const a=current(),r=a?.insights?.nativeReview;
+    if (!r?.crop || !viewerOpen()) return;
+    popup(r.native?'局部原尺寸 · JPEG 取样':'局部预览取样',`<p>${esc(a.name)} · ${esc(r.label)}</p>
+      <div class="crop-scroll" tabindex="0" aria-label="局部取样，可滚动查看"><img alt="正在读取局部取样…"></div>
+      <p>${num(r.crop.width)} × ${num(r.crop.height)} px · 1:1，可滚动查看</p>
+      ${r.crop.split===true?'<p>左右眼分区并排 · 中间为分隔线</p>':''}`);
+    const img=pop.querySelector('.crop-scroll img');
+    img.onload=()=>{const frame=img.parentElement;frame.scrollLeft=(frame.scrollWidth-frame.clientWidth)/2;};
+    img.onerror=()=>{img.parentElement.textContent='局部图不可用，请重新复查。';};
+    img.src='/crop/'+encodeURIComponent(a.id);
+  }
+  async function reviewNative(wholeGroup) {
+    const a=current();
+    if (!a?.ok || !viewerOpen() || pop.open) return;
+    if (st.loading || st.saving || st.copying || st.progress.running) return toast('请等待扫描或当前操作完成后再复查');
+    const photos=wholeGroup?getGroup(a):[a];
+    if (photos.length>10) return toast('整组最多复查 10 张，请改为单张复查');
+    const ids=photos.map(x=>x.id);
+    st.copying=true;st.revision++;controls();
+    popup(`正在复查 ${num(ids.length)} 张照片`,`<p>RAW 解码可能较慢，请保持窗口打开。原片不会被修改。</p>
+      <p id="review-time" class="numeric">已等待 0 秒</p><progress aria-label="正在复查原片"></progress>`, '<button class="button" disabled>请稍候…</button>');
+    const clock=$('review-time'),start=Date.now(),timer=setInterval(()=>{clock.textContent=`已等待 ${num(Math.floor((Date.now()-start)/1000))} 秒`;},1000);
+    const close=pop.querySelector('[data-action="close-pop"]');close.disabled=true;
+    const errors=[];
+    let data,refreshed=false,completed=0;
+    try {
+      data=await api('/api/native-review',{ids});
+      for (const p of photos) {
+        const result=data.results?.find(x=>x.id===p.id);
+        if (result?.review) completed++;
+        else errors.push(`${p.name}：${result?.error || '未返回复查结果'}`);
+      }
+    } catch (err) {errors.push(err.message);}
+    finally {
+      try {
+        refreshed=await load(false,true);
+      } finally {
+        clearInterval(timer);st.copying=false;close.disabled=false;controls();schedule();
+      }
+    }
+    if (refreshed) {
+      // Rebuild cards now that writes are unlocked. Preserve each active image,
+      // even if a new best frame removed it from the contact sheet filter.
+      reflow(snapshot(),true);
+      const members=getGroup(st.map.get(a.id) || a).map(x=>x.id);
+      const wasGroup=vw.flow.length===members.length && members.every(id=>vw.flow.includes(id));
+      vw.flow=wasGroup?members:vw.flow.filter(id=>st.map.has(id));
+      if (vw.ids.some(id=>!st.map.has(id))) {
+        if (st.map.has(a.id)) openViewer(a.id,null,vw.flow);
+        else {closeViewer();errors.push('照片已不在图库中。');}
+      } else viewerMeta();
+      $('inspector').querySelector('.native-review')?.scrollIntoView({block:'start'});
+    } else errors.push('图库刷新失败，请手动刷新核对。');
+    const summary=`已复查 ${num(completed)} / ${num(ids.length)} 张${completed>0 && data?.ranked===false?' · 后台排序中，请稍后刷新':''}`;
+    if (errors.length) popup('复查结果待确认',`<p>${summary}</p><ul>${errors.map(s=>`<li>${esc(s)}</li>`).join('')}</ul><p>若有旧结果，仅代表上次复查；文件变化请重扫。</p>`);
+    else {pop.close();toast(summary,data.ranked===false?6000:3000);}
+  }
+  function subjectReview(t) {
+    if (!t) return `<section class="subject-review"><h3>主体复核</h3><p>${t===null?'未定位主体，清晰度与曝光回退全图。':'尚无主体分析，请扫描更新。'}</p></section>`;
+    const level=limits[$('strictness').value];
+    const reading=(label,key,value)=>`<dt>${label}</dt><dd class="${subjectMatch(t,key,level)?'risk':''}">${value}</dd>`;
+    const percent=(n,warning)=>Number.isFinite(n)?`${n}%${n>level.exposure?' · '+warning:''}`:'未知';
+    return `<section class="subject-review"><h3>预览主体 · ${esc(t.label || '未分类')}</h3>
+      <dl class="specs">${reading('主体清晰度','soft',focusText(t.sharp))}${reading('眼睛对焦','eye-soft',focusText(t.eye))}
+        ${reading('暗部占比','dark',percent(t.dark,'过暗'))}${reading('过曝占比','bright',percent(t.bright,'过曝'))}
+        <dt>检测置信度</dt><dd>${Number.isFinite(t.confidence)?Math.round(t.confidence*100)+'%':'未知'}</dd></dl>
+      ${validBox(t.box)?`<button class="button" data-action="subject-zoom">${icon('plus')}定位主体</button>`:''}
+      <p class="smallprint">${esc($('strictness').selectedOptions[0].textContent)}阈值 · ${t.label==='主脸'?'双眼可判断时取较清晰一眼。':''}依据预览细节估计，并非相机对焦点。</p></section>`;
+  }
+  function faceReview({people,detected}={}) {
+    if (!people?.length) return '';
+    return `<section class="face-review"><h3>人像复核 · 检出 ${num(detected)} 张脸</h3>
+      <p>点击放大面部${detected>people.length?` · 另有 ${num(detected-people.length)} 张脸未检查`:''}</p>
+      ${people.map((p,i)=>`<button data-action="face-zoom" data-index="${i}">${i?`人脸 ${i+1}`:'主脸'} · <b class="${p.state==='疑似闭眼'?'warning':''}">${esc(p.state)}</b>
+        <small>${esc(p.why || p.focus || (p.state==='睁眼'?'眼部细节未评估':'请核对表情'))}</small>
+        ${Array.isArray(p.eyeScores)?`<small>画面左眼：${focusText(p.eyeScores[0])}<br>画面右眼：${focusText(p.eyeScores[1])}</small>`:''}</button>`).join('')}</section>`;
+  }
+  function validBox(rect) {
+    return Array.isArray(rect) && rect.length===4 && rect.every(n=>Number.isFinite(n) && n>=0 && n<=1) && rect[2]>rect[0] && rect[3]>rect[1];
+  }
+  function zoomRegion(rect,showFrame=false) {
+    const s=vw.state[vw.active];
+    if (!validBox(rect)) return toast('没有可用的定位框');
+    if (!s?.img.naturalWidth) return toast('请等预览加载完成');
+    if (matchMedia('(max-width:940px)').matches) {vw.info=false;viewerMeta();}
+    s.frame?.remove();s.frame=null;
+    if (showFrame) {
+      s.rect=rect;s.frame=document.createElement('div');s.frame.className='subject-frame';
+      s.pane.append(s.frame);
+    }
+    const [x,y,u,v]=rect,fit=actualFit(s);
+    const scale=Math.min(s.pane.clientWidth/((u-x)*s.img.naturalWidth),s.pane.clientHeight/((v-y)*s.img.naturalHeight));
+    s.z=cap(.72*scale/fit,1,Math.max(12,2/fit));
+    s.x=.5-(x+u)/2;s.y=.5-(y+v)/2;paint(s);
+  }
   function viewerMeta() {
     const a=current();if (!a || !box.open) return;
     const group=getGroup(a),two=vw.ids.length>1,index=vw.flow.indexOf(a.id);
@@ -722,7 +974,11 @@
     $('details-button').setAttribute('aria-pressed',vw.info);
     $('link-zoom').hidden=!two;$('link-zoom').setAttribute('aria-pressed',vw.sync);
     $('view-marks').innerHTML=[1,-1,0].map(m=>markButton(a,m,true)).join('');
-    for (const [i,s] of vw.state.entries()) {s.pane.classList.toggle('active',i===vw.active);transform(s);}
+    for (const [i,s] of vw.state.entries()) {
+      s.pane.classList.toggle('active',i===vw.active);transform(s);
+      const label=s.pane.querySelector('.pane-score'),item=st.map.get(vw.ids[i]);
+      if (label && item) label.textContent=`${burstBest(item)?'首选 · ':''}${item.ok?Math.round(score(item)):'—'} 分`;
+    }
     if (!vw.state[vw.active]?.img.naturalWidth) $('zoom-size').textContent='适应';
     const start=Math.max(0,Math.min(index-9,vw.flow.length-19));
     $('strip').innerHTML=vw.flow.slice(start,start+19).map(id=>thumb(st.map.get(id))).join('');
@@ -731,9 +987,8 @@
     const detail=$('inspector'); detail.hidden=!vw.info;
     const metric=(label,score)=>`<div class="metric"><span>${label}</span><meter min="0" max="100" value="${cap(+score||0,0,100)}"></meter><b>${score==null || !a.ok?'—':Math.round(+score || 0)}</b></div>`;
     const groupAvailable=group.some(batchEligible);
-    const groupIndex=group.indexOf(a), from=Math.max(0,Math.min(groupIndex-9,group.length-18));
     const ref=a.pref!=null?'偏好融合了逐张标记和参考图。':a.style!=null?`暂无学习分，使用 ${num(st.refs)} 张修图参考的相似度。`:'无参考分，仍可手动精选。';
-    const why=lanes.get(st.filter)?.[2] || '清晰 36% · 曝光 22% · 对比 12% · 偏好 30%。';
+    const why=(lanes.get(st.filter)?.[2] || '清晰 36% · 曝光 22% · 对比 12% · 偏好 30%。')+' 清晰度和曝光有主体时以局部为主，无主体时回退全图。';
     const params=[['日期',a.date],['机身',a.camera],['参数',a.exif],['容量',size(a.bytes)]];
     if (a.mark) params.push(['标记来源',a.origin==='batch'?'批量精选':a.origin==='legacy'?'旧版标记':'逐张标记']);
     const audit=new Map([['valid','核验通过'],['missing','文件缺失'],['changed','内容变化']]);
@@ -743,15 +998,18 @@
     const primary=a.mark===-1?'excluded':a.backed?'saved':a.mark===1?'chosen':tags.includes(st.filter)?st.filter:tags[0];
     detail.innerHTML=`<div class="line">${badge(a,'tag')}${tags.filter(k=>k!==primary).map(k=>`<span class="tag ${k}">${flagMap.get(k)[1]}</span>`).join('')}${a.backed && a.mark===1?'<span class="tag chosen">已精选</span>':''}${two?`<b class="muted">${vw.active?'B':'A'} 片</b>`:''}</div>
       <h2>${esc(a.name)}</h2><div class="path">${esc(a.album || '根目录')}</div>
+      ${issueReview(a.insights || {})}
+      ${momentReview(a,group)}
+      ${a.ok?nativeReview(a.insights?.nativeReview,group.length):''}
+      ${a.ok?subjectReview(a.insights?.target):''}
+      ${faceReview(a.insights || {})}
       ${a.insights?.topic?`<section class="diagnosis"><h3>${icon('spark')}画面分析 · ${esc(a.insights.topic)}</h3><p>${esc(a.insights.detail)}</p>${(a.insights.flags||[]).map(flag=>`<span>${esc(flag)}</span>`).join('')}</section>`:''}
       <div class="rule"></div><div class="line"><h3>${scoreTitle()}</h3><span class="total-score numeric">${a.ok?Math.round(score(a)):'—'}</span></div>
       <p>${esc(a.reason || (a.ok?'暂无推荐说明。':'请检查原片是否可读。'))}</p>
       ${metric('清晰度',a.sharp)}${metric('曝光',a.exposure)}${metric('参考相似度',a.style)}${metric('学习偏好',a.pref)}
       <p class="smallprint">${why} ${ref}</p><div class="rule"></div>
       <h3>拍摄信息</h3><dl class="specs">${params.map(([label,text])=>`<dt>${label}</dt><dd>${esc(text || '未记录')}</dd>`).join('')}</dl>
-      ${group.length>1?`<div class="rule"></div><div class="line"><h3>同组 · ${num(group.length)} 张</h3><span class="muted">排名 ${a.rank}</span></div>
-        <div class="group-grid">${group.slice(from,from+18).map(thumb).join('')}</div>
-        <button class="button" data-action="group-view">浏览本组全部照片</button>${groupAvailable?'<button class="button" data-action="group-batch">精选本组未标记推荐</button>':''}`:''}
+      ${group.length>1 && groupAvailable?'<button class="button" data-action="group-batch">精选本组未标记推荐</button>':''}
       <button class="button" data-action="use-pin">${icon('compare')}选作 A，返回图库选 B</button>
       <p class="smallprint">${two?'点击 A 或 B 切换操作对象。':''}滚轮缩放 · 拖动平移 · 双击切换 1:1。查看的是预览图，不是 RAW 解码原图。</p>`;
     detail.scrollTop=0;
@@ -812,6 +1070,37 @@
     batchRequest={ids:rows.map(a=>a.id),lane:lane()};
     const scope=groupOnly?'当前连拍组（含筛选外的组员）':`${st.albumsOn.size?`已选 ${num(st.albumsOn.size)} 个相册`:'全部相册'} · ${flagMap.get(st.filter)[1]}${$('camera').value?' · '+esc($('camera').value):''}${$('search').value?' · 文件名含 '+esc($('search').value):''}（含折叠和未滚动到的照片）`;
     popup('批量标记为精选',`<div class="stat"><b>${num(rows.length)} 张</b> ${size(sum(rows))}</div><p>范围：${scope}</p><p>仅将<b>${flagMap.get(laneKey())[1]}</b>中未标记、未备份且可预览的照片设为 P。批量标记不自动参与学习。此操作不会复制或删除原片。</p>`, '<button class="button" data-action="close-pop">取消</button><button class="button primary" data-action="confirm-batch">确认精选</button>');
+  }
+  async function recycle(confirm=false) {
+    if (st.filter!=='excluded' || st.loading || st.copying || st.saving || st.progress.running) return;
+    if (filterTimer) {clearTimeout(filterTimer);filterTimer=null;render();}
+    const ids=st.matches.map(a=>a.id);
+    if (!ids.length) return;
+    const request=recycleRequest;
+    recycleRequest=null;
+    if (confirm && (!request || request.ids.join()!==ids.join())) {popup('范围已变化','请重新核对删除清单。');return;}
+    st.copying=true;st.revision++;controls();
+    popup(confirm?'正在移入回收站':'正在核对原片', '<p>请保持窗口打开，不要断开磁盘。</p><progress></progress>','<button class="button" disabled>请稍候…</button>');
+    let data,error;
+    try {data=await api(confirm?'/api/recycle':'/api/recycle-plan',confirm?request:{ids});}
+    catch(err){error=err;}
+    finally {
+      if (confirm) await load(false,true);
+      st.copying=false;controls();
+      if (confirm) render(snapshot());
+    }
+    if (error) {popup(confirm?'请核对回收站和原片':'未执行删除',`<p>${esc(error.message)}</p>${confirm?'<p>请扫描更新后再操作。</p>':''}`);return;}
+    if (confirm) {
+      popup(data.problem?'已停止，请核对文件':'已移入回收站',`<p>完整处理 ${num(data.done)} / ${num(ids.length)} 张，共移入 ${num(data.moved)} 个文件。</p>${data.problem?`<p>${esc(data.problem)}</p><p>部分关联文件可能已移入回收站，请核对后扫描更新。</p>`:''}<p>如需还原，请在 Windows 回收站还原原片及关联文件，再点「扫描更新」。</p>`);
+      return;
+    }
+    recycleRequest={ids,ticket:data.ticket};
+    popup('删除已排除的原片？',`<div class="stat"><b>${num(ids.length)} 张</b>${num(data.files.length)} 个文件 · ${size(data.bytes)}</div>
+      <p>将当前筛选的全部已排除照片移入 Windows 回收站，包含折叠连拍和未滚动到的照片。已配对的 RAW、JPEG 和修图文件一并处理，不动备份。</p>
+      <p>图库：${esc(st.source)}</p><div class="file-list">${esc(data.files.join('\n'))}</div>
+      ${data.kept.length?`<p>保留共享的关联文件：</p><div class="file-list">${esc([...new Set(data.kept)].join('\n'))}</div>`:''}
+      <p>这会从磁盘原位置移走文件，不能用 U 撤回。请确认重要原片已有备份。</p>`, '<button class="button" data-action="close-pop">取消</button><button class="button recycle" data-action="confirm-recycle">确认移入回收站</button>');
+    $('pop-actions').firstElementChild.focus();
   }
   function askBackup() {
     if (st.saving || st.copying || !st.waiting.length) return;
@@ -889,6 +1178,24 @@
         $('stop-scan').disabled=true;
         api('/api/stop',{}).then(()=>toast('正在停止扫描，已完成的批次会保留')).catch(err=>{$('stop-scan').disabled=false;toast(err.message);});break;
       case 'topic-clear':$('topic').value='';render();break;
+      case 'eyes-clear':$('eyes').value='';render();break;
+      case 'type-clear':$('subject-type').value='';render();break;
+      case 'subject-clear':$('subject').value='';render();break;
+      case 'review-clear':if (reviewFilters.includes(d.key)) {$(d.key).value='';render();}break;
+      case 'face-zoom':zoomRegion(current()?.insights?.people?.[+d.index]?.box);break;
+      case 'subject-zoom':zoomRegion(current()?.insights?.target?.box,true);break;
+      case 'native-zoom':zoomRegion(current()?.insights?.nativeReview?.box,true);break;
+      case 'crop':openCrop();break;
+      case 'review-one':reviewNative(false);break;
+      case 'review-group':reviewNative(true);break;
+      case 'compare-best': {
+        const a=current(),group=getGroup(a),other=burstBest(a)?group.find(x=>x!==a):group.find(burstBest);
+        if (other) {
+          if (matchMedia('(max-width:940px)').matches) vw.info=false;
+          openViewer(other.id,a.id,group.map(x=>x.id));
+        }
+        break;
+      }
       case 'menu':menu();break;
       case 'folders-jump':$('album-search').focus({preventScroll:true});$('album-count').closest('.album-head').scrollIntoView({block:'start'});break;
       case 'folder-toggle':
@@ -950,6 +1257,8 @@
       case 'adopt':case 'verify':askAction(action);break;
       case 'confirm-adopt':runAction('adopt');break;
       case 'confirm-verify':runAction('verify');break;
+      case 'recycle':recycle();break;
+      case 'confirm-recycle':recycle(true);break;
       case 'backup':askBackup();break;
       case 'confirm-backup':backup();break;
     }
@@ -968,6 +1277,11 @@
   $('recursive').addEventListener('change',()=>{albums();render();});
   $('camera').addEventListener('change',()=>render());
   $('topic').addEventListener('change',()=>render());
+  $('eyes').addEventListener('change',()=>render());
+  $('subject').addEventListener('change',()=>render());
+  $('subject-type').addEventListener('change',()=>render());
+  for (const key of reviewFilters) $(key).addEventListener('change',()=>render());
+  $('strictness').addEventListener('change',setStrictness);
   $('order').addEventListener('change',()=>render());
   scroller.addEventListener('scroll',()=>{
     if (!layout.frame) layout.frame=requestAnimationFrame(()=>{layout.frame=0;paintWindow();});

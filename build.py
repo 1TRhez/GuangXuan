@@ -6,7 +6,7 @@ import numpy, PIL
 P=Path(__file__).resolve().parent
 SRC=P/'app'
 PY=Path(sys.base_prefix)
-NAME='GuangXuan-2.2-beta2-win64'
+NAME='GuangXuan-2.3.0-win64'
 OUT=P.parent/'光选发布'
 OUT.mkdir(exist_ok=True)
 def copy(src,dst):
@@ -50,11 +50,19 @@ def stage(d):
         refs.append('/r:'+str(app/name))
     copy(sdk/'runtimes/win-x64/native/WebView2Loader.dll',app/'WebView2Loader.dll')
     subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/win32icon:'+str(app/'gx.ico'),*refs,'/out:'+str(app/'window.exe'),str(P/'window.cs')],check=True)
-    subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/win32icon:'+str(app/'gx.ico'),'/out:'+str(d/'光选.exe'),str(P/'launcher.cs')],check=True)
+    subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.Web.Extensions.dll','/win32icon:'+str(app/'gx.ico'),'/out:'+str(d/'光选.exe'),str(P/'launcher.cs')],check=True)
 def update(d):
+    for name in ('defects.py','moments.py','native_review.py','review_service.py','updater.py','version.py'):
+        copy(SRC/name,d/'app'/name)
+    for name in ('app/focus.py','app/subjects.py','app/models/nanodet.onnx','licenses/nanodet.txt'):
+        copy(P/name,d/name)
+    assert digest(d/'app/models/nanodet.onnx')=='4b82da9944b88577175ee23a459dce2e26e6e4be573def65b1055dc2d9720186'
+    copy(P/'app/recycle.py',d/'app/recycle.py')
     for name in ('desktop.py','library.py','feedback.py','indexer.py','photoio.py','ranking.py','server.py','vault.py','vision.py','collections_gx.py','duplicates.py','insights.py','web/app.js','web/style.css','web/index.html','web/duplicates.js','web/duplicates.css'):
         copy(P/'app'/name,d/'app'/name)
-    for name in ('LICENSE','使用说明.txt','第三方声明.txt'): copy(P/name,d/name)
+    for name in ('LICENSE','CHANGELOG.md','使用说明.txt','第三方声明.txt'): copy(P/name,d/name)
+    csc=Path(os.environ['WINDIR'])/'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+    subprocess.run([str(csc),'/nologo','/codepage:65001','/target:winexe','/platform:x64','/optimize+','/r:System.Web.Extensions.dll','/win32icon:'+str(d/'app/gx.ico'),'/out:'+str(d/'光选.exe'),str(P/'launcher.cs')],check=True)
 def package(d):
     z=OUT/(NAME+'.zip')
     paths=sorted(p for p in d.rglob('*') if p.is_file())
@@ -65,6 +73,7 @@ def package(d):
             f.write(p,Path(NAME)/rp)
     print('ZIP',len(paths),z.stat().st_size,digest(z),flush=True)
     (OUT/(NAME+'.sha256')).write_text(digest(z)+'  '+z.name+'\n',encoding='ascii')
+    (OUT/(NAME+'.zip.sha256')).write_text(digest(z)+'  '+z.name+'\n',encoding='ascii')
 if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='stage':
         d=Path(tempfile.mkdtemp(prefix='gx_build_'))/NAME

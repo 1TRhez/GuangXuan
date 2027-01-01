@@ -42,7 +42,7 @@ def run(temp):
         print('PASS inventory before decoding, cache invalidation')
         if len(sys.argv)<2:return
         sys.path.insert(0,sys.argv[1])
-        from playwright.sync_api import sync_playwright
+        from playwright.sync_api import sync_playwright, expect
         server.HOST=f'127.0.0.1:{http.server_port}'
         server.URL='http://'+server.HOST
         t=threading.Thread(target=http.serve_forever,daemon=True);t.start()
@@ -70,7 +70,7 @@ def run(temp):
                 click('');count(1);click('主目录');count(2);loc('#album-clear').click()
                 click('空目录');assert '没有支持' in loc('#empty').inner_text();loc('#album-clear').click()
                 click('还没处理');count(0);assert '尚未入库' in loc('#empty').inner_text()
-                add(True);loc('#reload').click();page.wait_for_function("document.querySelector('#result-count strong').textContent==='1'")
+                add(True);loc('#reload').click();expect(loc('#result-count strong')).to_have_text('1')
                 assert not errors,errors
                 browser.close();print('PASS Edge: folders, exact/subtree, overlap, names, root, search, empty, pending, reload')
         finally:

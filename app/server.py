@@ -1,6 +1,6 @@
 """A local-only gallery. No external services, no arbitrary file paths or SQL in requests."""
 from library import BASE, DATA, DEST, ROOT, SHEET_QUERY, check, connect, get_state, init, volume
-import library, sqlite3, duplicates
+import library, sqlite3, duplicates, recycle
 from vault import backup, verify_pack, verify_backups
 from feedback import mark, adopt, learning, worker
 from pathlib import Path
@@ -50,6 +50,7 @@ def read_sheet(cx):
                  origin=row['origin'],tech=row['tech'],taste=row['taste'],gem=row['gem'],pref=row['pref'],
                  tastePick=bool(row['taste_pick']),gemPick=bool(row['gem_pick']),ref=bool(row['ref']),
                  checkState=row['check_state'],checkedAt=row['checked_at'],
+                 moment=json.loads(row['moment']) if row['moment'] else None,
                  rank=row['rk'],kind=row['kind'],mark=row['mark'],backed=bool(row['backed']),ok=ok))
     return items,nref
 
@@ -97,7 +98,9 @@ def catalog(cache=None):
         free=shutil.disk_usage(DEST).free
     except OSError:
         free=None
-    return dict(items=items,folders=folders,free=free,source=str(ROOT),destination=str(DEST or ''),progress=status,token=TOKEN,refs=nref,learning=status['learning'])
+    with connect() as cx:
+        strictness=get_state(cx,'strictness','normal')
+    return dict(items=items,folders=folders,free=free,source=str(ROOT),destination=str(DEST or ''),progress=status,token=TOKEN,refs=nref,learning=status['learning'],strictness=strictness)
 
 @lru_cache(maxsize=6)
 def preview(key):
@@ -155,13 +158,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(catalog(self.server.catalog_cache))
             if path=='/favicon.ico':
                 return self.send_data(b'','image/x-icon',204)
-            m=re.fullmatch(r'/(thumb|preview)/([a-f0-9]{24})',path)
+            m=re.fullmatch(r'/(thumb|preview|crop)/([a-f0-9]{24})',path)
             if m:
                 mode,key=m.groups()
                 if mode=='preview':
                     return self.send_data(preview(key),'image/jpeg')
                 with connect() as cx:
-                    row=cx.execute('SELECT jpg FROM thumbs JOIN photos USING(id) WHERE id=? AND active=1 AND error=?',(key,'')).fetchone()
+                    table='review_crops' if mode=='crop' else 'thumbs'
+                    row=cx.execute(f'SELECT jpg FROM {table} JOIN photos USING(id) WHERE id=? AND active=1 AND error=?',(key,'')).fetchone()
                 if row:
                     return self.send_data(row[0],'image/jpeg')
             self.reply({'error':'内容不存在'},404)
@@ -180,6 +184,13 @@ class Handler(BaseHTTPRequestHandler):
             if self.headers.get_content_type()!='application/json' or not 1<=n<=1024**2:
                 raise ValueError('请求格式有误')
             body=json.loads(self.rfile.read(n))
+            if self.path=='/api/strictness':
+                level=body.get('level') if isinstance(body,dict) else None
+                if level not in ('loose','normal','strict'):raise ValueError('无效的筛选严格程度')
+                with connect() as cx:
+                    if get_state(cx,'strictness','normal')!=level:
+                        library.state(cx,'strictness',level)
+                return self.reply({'ok':True,'level':level})
             if self.path=='/api/duplicates':
                 return self.reply(self.server.duplicates.request(body))
             if self.path=='/api/manage' and hasattr(self.server,'manage'):
@@ -204,6 +215,15 @@ class Handler(BaseHTTPRequestHandler):
             ids=body.get('ids') if isinstance(body,dict) else None
             if not isinstance(ids,list) or not 1<=len(ids)<=25000 or not all(isinstance(x,str) and IDS.fullmatch(x) for x in ids) or len(ids)!=len(set(ids)):
                 raise ValueError('选择列表无效')
+            if self.path=='/api/native-review' and hasattr(self.server,'scanner'):
+                from review_service import request
+                return self.reply(request(ids,self.server.scanner,PREVIEWS))
+            if self.path in ('/api/recycle-plan','/api/recycle'):
+                result=recycle.request(ids, self.path=='/api/recycle', body.get('ticket'), getattr(self.server,'scanner',None))
+                if result.get('moved'):
+                    preview.cache_clear()
+                    worker.wake.set()
+                return self.reply(result)
             if self.path=='/api/mark':
                 result=mark(ids,body.get('mark'),body.get('source','manual'),body.get('lane'))
                 status=result['learning']

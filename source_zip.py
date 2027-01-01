@@ -5,9 +5,10 @@ from pathlib import Path
 root=Path(__file__).resolve().parent
 out=root.parent/'光选发布'
 out.mkdir(exist_ok=True)
-archive=out/'GuangXuan-2.2-beta2-source.zip'
-paths=[root/name for name in ('.gitignore','README.md','LICENSE','build.py','source_zip.py','prepare.py',
+archive=out/'GuangXuan-2.3.0-source.zip'
+paths=[root/name for name in ('.gitignore','README.md','CHANGELOG.md','LICENSE','build.py','source_zip.py','prepare.py',
        'requirements.txt','launcher.cs','window.cs','使用说明.txt','第三方声明.txt','licenses/dinov2.txt','licenses/yunet.txt')]
+paths.append(root/'licenses/nanodet.txt')
 paths.extend(sorted((root/'app').glob('*.py')))
 paths.extend(sorted((root/'tests').glob('*.py')))
 paths.extend(sorted(p for p in (root/'app/web').iterdir() if p.suffix in ('.html','.css','.js')))

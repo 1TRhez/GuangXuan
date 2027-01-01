@@ -6,21 +6,30 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip"><img src="docs/images/download.webp" width="268" alt="下载 Windows x64 完整版"></a><br>
-  <sub>2.2 Beta 2　·　Windows 10 / 11　·　约 193 MiB　·　内含模型，无需安装 Python　·　<a href="LICENSE">GPL v3</a></sub>
+  <a href="https://github.com/1TRhez/GuangXuan/releases/latest/download/GuangXuan-2.3.0-win64.zip"><img src="docs/images/download.webp" width="268" alt="下载 Windows x64 完整版"></a><br>
+  <sub>2.3.0　·　Windows 10 / 11　·　约 197 MiB　·　内含模型，无需安装 Python　·　<a href="LICENSE">GPL v3</a></sub>
 </p>
 
 <p align="center">
-  <a href="https://www.bilibili.com/video/BV1Ps2tzXEC2/"><strong>▶ B 站演示</strong></a>　·　<a href="#快速上手">快速上手</a>　·　<a href="使用说明.txt">使用手册</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/tag/v2.2.0-beta.2">更新说明</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.sha256">SHA-256</a>　·　<a href="https://github.com/1TRhez/GuangXuan/issues">反馈问题</a>
+  <a href="https://www.bilibili.com/video/BV1Ps2tzXEC2/"><strong>▶ B 站演示</strong></a>　·　<a href="#快速上手">快速上手</a>　·　<a href="使用说明.txt">使用手册</a>　·　<a href="CHANGELOG.md">更新日志</a>　·　<a href="https://github.com/1TRhez/GuangXuan/releases/download/v2.3.0/GuangXuan-2.3.0-win64.zip.sha256">SHA-256</a>　·　<a href="https://github.com/1TRhez/GuangXuan/issues">反馈问题</a>
 </p>
 
 [![光选怎么知道你喜欢哪张？点击前往 B 站观看 58 秒产品演示](docs/images/bilibili.webp)](https://www.bilibili.com/video/BV1Ps2tzXEC2/)
 
 ![光选工作台：左侧按相册和推荐类型筛选，中央查看连拍、评分与推荐依据，右上角确认备份精选](docs/images/workspace.webp)
 
+## 2.3.0 · 瞬间复核与在线更新
+
+本版包含 R2–R4 的人像、主体与瞬间复核，以及 GitHub 一键更新。上方截图和视频为早期版本，实际界面以新版为准。退出旧版并备份图库数据，新目录解压，打开原图库并扫描一次。详见 [使用说明](使用说明.txt)及[更新日志](CHANGELOG.md)。
+
+- **自动检查更新**：启动器后台检查官方 GitHub 最新正式 Release，不上传照片或图库。可关闭自动检查，也可手动检查。发现新版后由你确认下载，校验 SHA-256，再安全关闭图库并启动并排安装的新版。旧程序目录保留，不覆盖照片、备份或图库设置；需要访问 GitHub，离线时选片照常可用。校验值用于发现传输损坏，不等于代码签名。
+
+- **瞬间与风险**：连拍按主脸、次脸眼睛和局部细节等排序；瞬间分只在组内比较。前两名相差不超过 2 分时可筛出接近首选的照片。拖影提示不直接扣分，近全黑、近全白、近乎纯色和严重模糊只作为复核线索和组内减分项，不改动用户决定。
+- **原片复查**：仅按需解码主文件，基于扫描框重新测量，保存一张小尺寸局部 JPEG 取样。只在同组全员均有可比的原尺寸指标时才用于排序，每张调整最多 ±4 分。单张复查不会覆盖预览评分，RAW 内嵌预览降级不参与原片比较。
+
 ## 快速上手
 
-1. **解压启动。** 下载 [Windows 完整版 ZIP](https://github.com/1TRhez/GuangXuan/releases/download/v2.2.0-beta.2/GuangXuan-2.2-beta2-win64.zip)，不要选 `Source code`。测试版未签名，请先核对校验值。完整解压到 `D:\Apps` 等短路径，双击 `光选.exe`。
+1. **解压启动。** 下载 [Windows 完整版 ZIP](https://github.com/1TRhez/GuangXuan/releases/download/v2.3.0/GuangXuan-2.3.0-win64.zip)，不要选 `Source code`。程序未签名，请先核对校验值。完整解压到 `D:\Apps` 等短路径，双击 `光选.exe`。
 2. **选一个相册。** 第一次建议用几十张照片的副本。选择「原片图库」，点击「打开图库并扫描」。备份目录和风格参考都可以先留空。
 3. **挑几张喜欢的。** 打开「技术精选」看清晰度，遇到相似的两张就按 <kbd>C</kbd> 并排比较。逐张标记后，点击「新推荐已就绪」，到「审美精选」看排序变化。
 
@@ -66,6 +75,8 @@
 > [!IMPORTANT]
 > 「备份精选」会处理**所有相册中待备份的精选照片**，不限当前筛选。撤回标记不会删除已备份的副本。图库快照只保存数据库，不含原片。
 
+「已排除 → 删除原片」是单独的磁盘操作。核对清单后，当前筛选的已排除照片（含折叠连拍）和列明的关联文件会移入 Windows 回收站。每次最多 1000 张，需要支持硬链接和回收站的磁盘。操作中不要移动或编辑原片；若中途停止请核对已处理文件。恢复时请在回收站还原整组文件，再扫描更新。
+
 ## 兼容性与常见问题
 
 <details>
@@ -85,7 +96,9 @@
 <details>
 <summary><strong>闭眼、焦点和题材提示可靠吗？</strong></summary>
 
-光选根据画面线索和快门速度估计题材。关键点模型分析画面中的主要人脸，给出闭眼、微笑等提示。侧脸、眼镜、低照度或遮挡都会影响判断。非人像的焦点提示依据纹理重心与清晰度，不一定对应你想拍的主体。请放大复核，这些提示不会自动给照片打标记。
+开发版：旧图库先点「扫描更新」重新分析。左侧「人像复核」可与相册、题材组合筛选。打开大图，在详情中点击人脸编号放大。每张最多检查 8 张脸，结合双眼眨眼系数与眼睑开合判断；结果不一致、小脸或超出上限会提示「眼睛待确认」。均睁眼只涵盖检测到的脸。主脸疑似闭眼影响技术分，次脸参与连拍比较，不自动排除。图库保存归一化脸框、眼框和判断结果，不建立身份档案。
+
+眼部细节提示来自预览局部纹理，不是相机对焦点。侧脸、眼镜、低照度或遮挡都会影响判断。非人像的焦点提示依据纹理重心与清晰度，不一定对应你想拍的主体。请放大复核。
 
 </details>
 
@@ -120,22 +133,24 @@
 py -3.12 -m venv .venv
 $py = '.\.venv\Scripts\python.exe'
 & $py -m pip install --only-binary=:all: numpy==2.3.5 pillow==12.3.0
-& $py -I -B -X utf8 prepare.py ..\GuangXuan-2.2-beta2-win64.zip
+& $py -I -B -X utf8 prepare.py ..\GuangXuan-2.3.0-win64.zip
 & $py -I -B -X utf8 build.py
 ```
 
-`prepare.py` 从本地包只取三个模型，逐个校验；从 NuGet 获取并校验 WebView2 SDK，从 PyPI 安装 [固定版本依赖](requirements.txt)。也可提前将 `Microsoft.Web.WebView2.1.0.3405.78.nupkg` 放入 `.tools`。已有 `app/deps` 不会被覆盖。更新依赖需先移走旧目录。构建产物位于仓库同级的 `光选发布`，不要在生产图库或数据文件夹中构建。只改 Python 和前端时可用 `& $py -I -B -X utf8 app/desktop.py` 调试，源码树无 `window.exe` 时会走浏览器模式。
+`prepare.py` 从本地包只取四个模型，逐个校验；从 NuGet 获取并校验 WebView2 SDK，从 PyPI 安装 [固定版本依赖](requirements.txt)。也可提前将 `Microsoft.Web.WebView2.1.0.3405.78.nupkg` 放入 `.tools`。已有 `app/deps` 不会被覆盖。更新依赖需先移走旧目录。构建产物位于仓库同级的 `光选发布`，不要在生产图库或数据文件夹中构建。只改 Python 和前端时可用 `& $py -I -B -X utf8 app/desktop.py` 调试，源码树无 `window.exe` 时会走浏览器模式。
 
 ### 测试
 
 ```powershell
-foreach ($t in 'test_ranking','test_feedback','test_integrity','backup_test','backup_e2e','test_product','test_folders','check_release') {
+foreach ($t in 'test_ranking','test_feedback','test_integrity','backup_test','backup_e2e','test_product','test_folders','test_focus','test_recycle','test_moments','test_defects','test_native_review','test_review_service','test_updater','test_update_ui','check_release') {
   & $py -I -B -X utf8 "tests/$t.py"
   if ($LASTEXITCODE) { throw "测试失败: $t" }
 }
 # 可选：使用已安装的 Edge 额外走真实页面交互。
 & $py -m pip install --target .tools/playwright playwright
 & $py -I -B -X utf8 tests/test_folders.py (Resolve-Path .tools/playwright).Path
+& $py -I -B -X utf8 tests/test_subject_ui.py (Resolve-Path .tools/playwright).Path
+& $py -I -B -X utf8 tests/test_stage2_ui.py (Resolve-Path .tools/playwright).Path
 & $py -I -B -X utf8 tests/check_release.py (Resolve-Path .tools/playwright).Path
 ```
 
@@ -149,6 +164,8 @@ foreach ($t in 'test_ranking','test_feedback','test_integrity','backup_test','ba
 | `app/desktop.py` / `app/collections_gx.py` | 启动器、单实例、图库和迁移 |
 | `app/library.py` / `app/indexer.py` / `app/photoio.py` | 文件分组、SQLite、增量扫描和预览 |
 | `app/vision.py` / `app/insights.py` / `app/ranking.py` / `app/feedback.py` | 特征、画面提示、三路排序和偏好重算 |
+| `app/subjects.py` / `app/focus.py` / `app/defects.py` / `app/moments.py` | 主体、局部清晰度、画面风险与连拍比较 |
+| `app/native_review.py` / `app/review_service.py` | 原尺寸测量、取样及复查结果入库 |
 | `app/duplicates.py` / `app/vault.py` | 重复分析、备份与复核 |
 | `app/server.py` / `app/web/` | 回环地址上的临时本地服务和界面 |
 

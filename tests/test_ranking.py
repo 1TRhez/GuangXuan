@@ -74,6 +74,22 @@ class TestRanking(unittest.TestCase):
     def result(self, fields=R.COLUMNS):
         return [tuple(x) for x in self.cx.execute('SELECT id,'+','.join(fields)+' FROM photos ORDER BY id')]
 
+    def test_group_blinks_and_uncertainty(self):
+        for name,states,flag in [('a',['看不清'],'眼睛待确认'),('b',['睁眼','疑似闭眼'],'疑似闭眼'),
+                                 ('c',['疑似闭眼','睁眼'],'疑似闭眼'),('d',['睁眼','睁眼'],'检测到的脸均睁眼')]:
+            self.add(name,face=True)
+            metrics=json.loads(self.item(name)['metrics'])
+            metrics['insights']=dict(flags=[flag],people=[dict(state=s) for s in states])
+            self.cx.execute('UPDATE photos SET metrics=? WHERE id=?',(json.dumps(metrics),name))
+        self.cx.commit()
+        self.rank()
+        a,b,c,d=map(self.item,'abcd')
+        self.assertEqual(a['tech'],d['tech'])
+        self.assertEqual(b['tech'],d['tech'])
+        self.assertLess(c['tech'],d['tech'])
+        self.assertEqual(d['rk'],1)
+        self.assertTrue(all(not r['mark'] for r in (a,b,c,d)))
+
     def test_manual_positive_and_negative_isolated_undo(self):
         self.add('a/positive.nef')
         self.add('b/like.nef',(.99,.01,0))

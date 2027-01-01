@@ -6,6 +6,7 @@ import onnxruntime as ort
 from PIL import Image
 import math
 import insights
+import subjects, focus, defects
 
 cv.setNumThreads(1)
 MEAN = np.array([.485,.456,.406], dtype='f')
@@ -27,6 +28,7 @@ class Vision:
     def __init__(self, cpu=False):
         self.expressions = insights.Expressions()
         self.face = runtime('yunet.onnx')
+        self.objects = runtime('nanodet.onnx')
         try:
             self.dino = runtime('dino.onnx', not cpu)
         except Exception:
@@ -47,7 +49,7 @@ class Vision:
             raise ValueError('模型返回非数值特征')
         return y / np.maximum(1e-9,np.linalg.norm(y,axis=1,keepdims=True))
 
-    def main_face(self, rgb):
+    def detect_faces(self, rgb):
         h,w = rgb.shape[:2]
         scale = 640/max(h,w)
         a = np.zeros((640,640,3),dtype='f')
@@ -67,7 +69,7 @@ class Vision:
                 box = max(0,round(x-fw*.48)),max(0,round(y-fh*.48)),min(w,round(x+fw*.48)),min(h,round(y+fh*.48))
                 weight = fw*fh*float(conf[j])*(1-.6*abs(x/w-.5))
                 candidates.append((weight, box))
-        return max(candidates)[1] if candidates else None
+        return distinct_faces(candidates)
 
     def analyse(self, image):
         rgb = np.asarray(image,dtype='uint8')
@@ -75,7 +77,8 @@ class Vision:
         if min(h,w)<24:
             raise ValueError('可用预览尺寸过小')
         gray = cv.cvtColor(rgb,cv.COLOR_RGB2GRAY)
-        face = self.main_face(rgb)
+        faces = self.detect_faces(rgb)
+        face = faces[0] if faces else None
         hist = np.bincount(gray.ravel(), minlength=256)/gray.size
         low,high = float(hist[:6].sum()),float(hist[250:].sum())
         q01,q10,q50,q90,q99 = np.searchsorted(np.cumsum(hist),[.01,.1,.5,.9,.99]).tolist()
@@ -86,7 +89,9 @@ class Vision:
         edge, best, local = detail(gray, face)
         metrics = dict(edge=edge,best=best,local=local,face=face,low=round(low,5),high=round(high,5),
                        q=[q01,q10,q50,q90,q99],hash=ph,tint=tint,side=max(w,h))
-        metrics['insights'] = insights.analyse(rgb,gray,metrics,self.expressions)
+        obj = None if focus.usable_face(face) else subjects.detect(self.objects,rgb)
+        metrics['insights'] = insights.analyse(rgb,gray,metrics,self.expressions,faces,obj)
+        metrics['insights'].update(defects.inspect(gray,metrics))
         # A full-frame embedding keeps off-centre action; soften extreme aspect ratios by padding.
         resized = cv.resize(rgb,(max(1,round(w*224/max(w,h))),max(1,round(h*224/max(w,h)))),interpolation=cv.INTER_AREA)
         rh,rw = resized.shape[:2]
@@ -97,6 +102,21 @@ class Vision:
         if not ok:
             raise ValueError('缩略图编码失败')
         return metrics, canvas, jpg.tobytes()
+
+def distinct_faces(candidates):
+    # YuNet returns overlapping anchors at several scales. Keep the previous
+    # primary face first, then suppress duplicate boxes before counting people.
+    kept = []
+    for _, box in sorted(candidates, reverse=True):
+        x,y,u,v = box
+        for a,b,c,d in kept:
+            overlap = max(0,min(u,c)-max(x,a))*max(0,min(v,d)-max(y,b))
+            if overlap > .35*((u-x)*(v-y)+(c-a)*(d-b)-overlap):
+                break
+        else:
+            kept.append(box)
+    return kept
+
 
 def detail(gray,face):
     # Ratio of fine/coarse edge response; penalize textureless/noisy patches.

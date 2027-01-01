@@ -6,6 +6,7 @@ import math
 from pathlib import Path
 
 from library import connect, get_state, state
+import moments
 import numpy as np
 
 
@@ -57,11 +58,23 @@ def base_scores(m):
         sharp = clip(.60*face + .40*peak)
     else:
         sharp = clip(peak)
+    target = m.get('insights',{}).get('target') or {}
+    if target:
+        # Use only measured local detail: missing eyes are not a zero score.
+        local, eye = target.get('sharp'), target.get('eye')
+        if eye is not None:
+            local = eye if local is None else .60*eye + .40*local
+        if local is not None:
+            sharp = clip(.80*local + .20*sharp)
+        # Preview clipping, not RAW headroom. Keep some full-frame context.
+        dark, bright = target['dark']/100, target['bright']/100
+        region = clip(98 - (60 if night else 91)*dark**.72 - 100*bright**.72)
+        exposure = clip(.75*region + .25*exposure)
     contrast = clip(20 + 40*min(1, (d-b)/215) + 40*min(1, (e-a)/255))
     issue = ''
     if m['side'] < 500:
         issue = '预览较小，建议核对原片'
-    elif e-a < 26 or (m['high']+m['low'] > .88 and d-b < 50):
+    elif not target and (e-a < 26 or (m['high']+m['low'] > .88 and d-b < 50)):
         issue = '画面细节很少，建议核对'
     elif exposure < 35:
         issue = '亮部或暗部占比较大'
@@ -134,7 +147,11 @@ def _prepare(rows):
             quality = .36*sharp + .22*exp + .12*contrast
             hints = m.get('insights', {})
             flags = hints.get('flags', [])
-            risk = 5*('疑似闭眼' in flags)+3*('检查面部焦点' in flags)
+            # Secondary faces can be bystanders. Only penalize the primary face.
+            people = hints.get('people')
+            closed = people[0]['state']=='疑似闭眼' if people else '疑似闭眼' in flags
+            target = hints.get('target') or {}
+            risk = 5*closed+3*('检查面部焦点' in flags and not target)
             r.update(topic=hints.get('topic','其他'),flags=flags,risk=risk)
             quality = max(0, quality-risk)
             # Main-file byte count instead of package size: sidecars may differ.
@@ -190,7 +207,7 @@ def _cluster(rows):
             gid = group[0]['id']
             sizes[len(group)] += 1
             # The cover and the technical shortlist are independent of all labels.
-            group.sort(key=lambda r: (bool(r['issue']), -r['quality'], '微笑候选' not in r['flags'], -r['sharp'], r['path']))
+            moments.order(group)
             for rank, r in enumerate(group, 1):
                 r.update(gid=gid, rk=rank, count=len(group))
     return albums, sizes
@@ -368,6 +385,15 @@ def _shortlists(albums):
 
 def _result(r):
     note = []
+    hints = r['m'].get('insights',{})
+    issues = hints.get('issues') or []
+    severe = next((s for s in moments.SEVERE if s in issues), None)
+    if r['count'] > 1:
+        note.append(f"同组 {r['rk']}/{r['count']}")
+        if r['moment']['closeCall']:
+            note.append('分数接近，建议对比')
+        elif r['rk']==1 and not r['issue'] and not severe:
+            note.append('连拍首选')
     if r['risk']:
         note.extend(f for f in r['flags'] if f in ('疑似闭眼','检查面部焦点'))
     if r['ref']:
@@ -377,15 +403,18 @@ def _result(r):
     else:
         if r['gem_pick']:
             note.append(r['hint'])
-        if r['count'] > 1:
-            note.append(f"同组 {r['rk']}/{r['count']}")
-        if r['m'].get('face') and r['sharp'] >= 70 and '检查面部焦点' not in r['flags']:
+        target = hints.get('target')
+        if severe:
+            note.append(severe+'，建议核对')
+        elif target and target.get('sharp') is not None and target['sharp']>=70:
+            note.append(f"{target['label']}区域细节较好")
+        elif not target and r['m'].get('face') and r['sharp'] >= 70 and '检查面部焦点' not in r['flags']:
             note.append('面部区域细节较好')
         elif r['sharp'] >= 75:
             note.append('局部细节丰富')
         elif r['sharp'] < 52:
             note.append('建议放大检查焦点')
-        if r['exp'] >= 88:
+        if r['exp'] >= 88 and severe not in moments.FLAT:
             note.append('预览明暗保留较好')
         elif r['exp'] < 63:
             note.append('留意明暗细节')
@@ -437,20 +466,26 @@ def rank(*, exclude_same_day=False):
         cx.execute('BEGIN')
         rev = _revision(cx)
         cols = {r[1] for r in cx.execute('PRAGMA table_info(photos)')}
-        names = ['rowid AS _rid','id','path','pack','ref','bytes','mark','meta','error','metrics','vec',*COLUMNS]
+        fields = COLUMNS + (('moment',) if 'moment' in cols else ())
+        names = ['rowid AS _rid','id','path','pack','ref','bytes','mark','meta','error','metrics','vec',*fields]
         names.extend(['origin' if 'origin' in cols else "'legacy' AS origin",
                       'mark_rev' if 'mark_rev' in cols else '0 AS mark_rev'])
         rows = [dict(r) for r in cx.execute('SELECT '+','.join(names)+' FROM photos WHERE active=1 ORDER BY rowid')]
         cx.commit()
         rows.sort(key=lambda r:r['path'])
-        previous = {r['id']: tuple(r.pop(k) for k in COLUMNS) for r in rows}
+        previous = {r['id']: tuple(r.pop(k) for k in fields) for r in rows}
         result, report = _calculate(rows, exclude_same_day)
-        changed = [values+(r['_rid'], r['id']) for r, values in result if values != previous[r['id']]]
+        changed = []
+        for r, values in result:
+            if 'moment' in cols:
+                values += (json.dumps(r.get('moment',{}), ensure_ascii=False, separators=(',',':')),)
+            if values != previous[r['id']]:
+                changed.append(values+(r['_rid'], r['id']))
         changed.sort(key=lambda item:item[-2])
         cx.execute('BEGIN IMMEDIATE')
         if _revision(cx) != rev:
             return None
-        cur = cx.executemany('UPDATE photos SET '+','.join(k+'=?' for k in COLUMNS)+
+        cur = cx.executemany('UPDATE photos SET '+','.join(k+'=?' for k in fields)+
                              ' WHERE rowid=? AND id=? AND active=1', changed)
         if cur.rowcount != len(changed):
             cx.rollback()

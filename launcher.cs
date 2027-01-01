@@ -3,13 +3,37 @@ using System.IO;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Reflection;
+using System.Web.Script.Serialization;
+using System.Collections.Generic;
 [assembly: AssemblyTitle("光选 · 本地选片")]
 [assembly: AssemblyProduct("光选")]
-[assembly: AssemblyVersion("2.2.0.2")]
+[assembly: AssemblyVersion("2.3.0.0")]
 class Launcher {
     [STAThread] static int Main() {
         try {
             string root=AppDomain.CurrentDomain.BaseDirectory;
+            // Older shortcuts follow a successfully prepared newer sibling installation.
+            string pointer=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GuangXuan","Portable","current-install.json");
+            try {
+                if(File.Exists(pointer) && new FileInfo(pointer).Length<8192) {
+                    var info=new JavaScriptSerializer().Deserialize<Dictionary<string,string>>(File.ReadAllText(pointer));
+                    Version next;
+                    string exe=Path.GetFullPath(info["exe"]);
+                    string destination=Path.GetDirectoryName(exe);
+                    string parent=Directory.GetParent(root.TrimEnd(Path.DirectorySeparatorChar)).FullName;
+                    var own=Assembly.GetExecutingAssembly().GetName().Version;
+                    if(Version.TryParse(info["version"],out next) && next>new Version(own.Major,own.Minor,own.Build)
+                        && String.Equals(Path.GetFileName(exe),"光选.exe",StringComparison.OrdinalIgnoreCase)
+                        && String.Equals(Directory.GetParent(destination).FullName,parent,StringComparison.OrdinalIgnoreCase)
+                        && !String.Equals(destination,root.TrimEnd(Path.DirectorySeparatorChar),StringComparison.OrdinalIgnoreCase)
+                        && (File.GetAttributes(destination)&FileAttributes.ReparsePoint)==0
+                        && File.Exists(exe) && File.Exists(Path.Combine(destination,"runtime","pythonw.exe"))
+                        && File.Exists(Path.Combine(destination,"app","desktop.py"))) {
+                        Process.Start(new ProcessStartInfo(exe){UseShellExecute=false,WorkingDirectory=destination});
+                        return 0;
+                    }
+                }
+            } catch { /* A stale pointer must never prevent the original installation opening. */ }
             string runtime=Path.Combine(root,"runtime","pythonw.exe");
             string entry=Path.Combine(root,"app","desktop.py");
             if(!File.Exists(runtime)||!File.Exists(entry)) throw new Exception("请先完整解压，再从解压后的文件夹启动光选。");

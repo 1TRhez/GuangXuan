@@ -237,7 +237,7 @@ def connect(db=None):
 # A narrow, contiguous contact sheet. Reading in path order through bypath
 # otherwise seeks back to the large vector / thumbnail database for every row.
 SHEET_COLUMNS = ('path,id,bytes,meta,score,sharp,exposure,style,error,reason,grp,rk,kind,'
-                 'mark,backed,ref,origin,tech,taste,gem,taste_pick,gem_pick,pref,check_state,checked_at')
+                 'mark,backed,ref,origin,tech,taste,gem,taste_pick,gem_pick,pref,check_state,checked_at,moment')
 SHEET_QUERY = f'SELECT {SHEET_COLUMNS} FROM photos INDEXED BY grid_v1 WHERE active=1 ORDER BY path'
 USABLE = "ref=0 AND error='' AND length(vec)>0"
 
@@ -257,6 +257,7 @@ def init():
           grp TEXT, rk INTEGER DEFAULT 1, kind TEXT DEFAULT 'review', mark INTEGER DEFAULT 0,
           backed INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS thumbs(id TEXT PRIMARY KEY, jpg BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS review_crops(id TEXT PRIMARY KEY, jpg BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS bypath ON photos(path);
         CREATE TABLE IF NOT EXISTS photo_history(
@@ -276,14 +277,18 @@ def init():
             'gem': 'INTEGER DEFAULT 0', 'taste_pick': 'INTEGER DEFAULT 0',
             'gem_pick': 'INTEGER DEFAULT 0', 'pref': 'INTEGER',
             'source_id': 'TEXT', 'check_state': "TEXT NOT NULL DEFAULT ''",
-            'checked_at': 'INTEGER',
+            'checked_at': 'INTEGER', 'moment': 'TEXT',
         }
         for name,spec in columns.items():
             if name not in old:
                 cx.execute(f'ALTER TABLE photos ADD COLUMN {name} {spec}')
         cx.execute('CREATE INDEX IF NOT EXISTS feedback_idx ON photos(origin,mark) WHERE active=1 AND mark<>0')
         cx.execute("INSERT OR IGNORE INTO state VALUES('scan_rev','0')")
+        # Upgrade the covering index in the same transaction as the column.
+        if 'moment' not in old:
+            cx.execute('DROP INDEX IF EXISTS grid_v1')
         cx.execute(f'CREATE INDEX IF NOT EXISTS grid_v1 ON photos(active,{SHEET_COLUMNS})')
+        cx.execute('CREATE INDEX IF NOT EXISTS burst_members ON photos(grp) WHERE active=1')
         cx.execute(f'''CREATE INDEX IF NOT EXISTS sample_counts_v1 ON photos(origin,mark)
                        WHERE active=1 AND mark<>0 AND {USABLE}''')
 
